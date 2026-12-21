@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-amiri), "Times New Roman", serif;
+  --font-sans: var(--font-geist), Arial, Helvetica, sans-serif;
+  --color-muted: #808080;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Solo la web (html.site): nada de esto toca el Studio ni el panel.
+   Medidas del diseño de Figma, hecho a 1512 px de ancho. */
+:root {
+  --margin: 20px;
+  --header-h: 70px;
+}
+@media (min-width: 1024px) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --margin: 35px;
+    --header-h: 90px;
+  }
+}
+html.site body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-amiri), "Times New Roman", serif;
+  font-size: 14px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+}
+html.site main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Cabecera en blanco en las páginas que empiezan con foto o vídeo (marcadas con data-header="light"). */
+html.site:has([data-header="light"]) .site-header {
+  color: #fff;
+}
+
+/* Enlaces y botones: más claros al pasar el ratón (solo con ratón; no los que llevan foto). */
+html.site :is(a, button):not(:has(img)) {
+  transition: opacity 0.2s ease;
+}
+@media (hover: hover) {
+  html.site :is(a, button:not(:disabled)):not(:has(img)):hover {
+    opacity: 0.5;
+  }
+}
+/* Desplegables de la ficha: se abren y se cierran con suavidad en los navegadores que lo permiten (en
+   los demás, de golpe). */
+.accordion {
+  interpolate-size: allow-keywords;
+}
+.accordion::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 0.3s ease,
+    content-visibility 0.3s allow-discrete;
+}
+.accordion[open]::details-content {
+  height: auto;
+}
+.accordion summary {
+  list-style: none;
+  cursor: pointer;
+}
+.accordion summary::-webkit-details-marker {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .accordion::details-content {
+    transition: none;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
