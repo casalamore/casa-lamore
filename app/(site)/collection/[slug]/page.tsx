@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ProductRow } from "@/components/ProductRow";
+import { getCollection, getCollections, productsOf, staticSlugs } from "@/lib/content";
+import { collectionHref } from "@/lib/navigation";
+import { pageMetadata } from "@/lib/seo";
+
+// Como la ficha de producto: se prepara entera antes de responder (una colección que no existe da
+// un 404 de verdad) y se muestra cuando está lista, sin un «cargando» de por medio.
+export const ensureStatic = "navigation";
+export const instant = false;
+
+export async function generateStaticParams() {
+  return staticSlugs((await getCollections()).map((c) => c.slug));
+}
+
+export async function generateMetadata({ params }: PageProps<"/collection/[slug]">): Promise<Metadata> {
+  const collection = await getCollection((await params).slug);
+  if (!collection) return {};
+  const items = await productsOf(collection.slug);
+  return pageMetadata({
+    title: collection.name,
+    description: `${collection.name}: ${items.map((p) => p.name).join(", ")}. Handmade candles by Casa Lamore.`,
+    path: collectionHref(collection.slug),
+    image: items[0]?.image,
+  });
+}
+
+/** Una colección: sus productos (components/ProductRow.tsx). */
+export default async function CollectionPage({ params }: PageProps<"/collection/[slug]">) {
+  const collection = await getCollection((await params).slug);
+  if (!collection) notFound();
+  return <ProductRow title={collection.name} items={await productsOf(collection.slug)} />;
+}

@@ -1,31 +1,139 @@
 @import "tailwindcss";
 
+/* Tema de la web: letras, escala de tamaños y colores. Usar siempre estos nombres (text-body,
+   text-caption, text-muted…) en vez de medidas sueltas, para que todo vaya a juego. */
 @theme inline {
   --font-serif: var(--font-amiri), "Times New Roman", serif;
   --font-sans: var(--font-geist), Arial, Helvetica, sans-serif;
-  --color-muted: #808080;
+
+  /* Tamaños de letra (con su interlineado). */
+  --text-caption: 11px; /* Geist pequeño: detalles, formulario, etiquetas */
+  --text-caption--line-height: 14px;
+  --text-nav: 14px; /* cabecera */
+  --text-nav--line-height: 1;
+  --text-body: 16px; /* textos en Amiri: nombres, descripciones, precios */
+  --text-body--line-height: 19px;
+  --text-menu-sm: 20px; /* menú de colecciones y menú del móvil (móvil) */
+  --text-menu-sm--line-height: 30px;
+  --text-menu: 19px; /* menú de colecciones (escritorio) */
+  --text-menu--line-height: 30px;
+  --text-logo: 25px;
+  --text-logo--line-height: 1;
+  --text-display-sm: 24px; /* lema de About (móvil) */
+  --text-display-sm--line-height: 26px;
+  --text-display: 30px; /* lema de About (escritorio) */
+  --text-display--line-height: 32px;
+  --tracking-label: 0.2em; /* logo y etiquetas en mayúsculas espaciadas */
+
+  /* Colores. */
+  --color-cream: #fdfcf7; /* fondo de la web */
+  --color-brown: #5f4f43; /* fondo de la Home */
+  --color-muted: #808080; /* textos secundarios */
+  --color-error: #d0021b; /* campos mal rellenados */
+  /* Aparecer con suavidad: los menús (fundido) y el carrito rápido (fundido entrando desde la derecha). */
+  --animate-fade-in: fade-in 0.35s ease-out;
+  --animate-slide-in: slide-in 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(32px);
+    }
+  }
+  /* Cada página nueva, fundiéndose desde el crema del fondo (app/(site)/template.tsx). */
+  --animate-page-in: fade-in 0.45s ease-out;
+  /* Y al irse, lo mismo al revés. */
+  --animate-fade-out: fade-out 0.3s ease-in forwards;
+  --animate-slide-out: slide-out 0.3s ease-in forwards;
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-out {
+    to {
+      opacity: 0;
+      transform: translateX(32px);
+    }
+  }
+}
+
+/* Estilos de texto de la web (además de la escala de tamaños del tema):
+   - eyebrow: etiquetas pequeñas en mayúsculas espaciadas («New drop», «The fragrances», el nombre
+     de la colección). El color va aparte (text-muted, text-white…).
+   - menu-item: el menú de colecciones y los aromas, en Geist y en mayúsculas. */
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+/* Botón final importante de cada página o bloque («Continue shopping», «Checkout», «Inquiry»,
+   «Añadir al carrito», «Book a place»…): texto en Amiri y mayúsculas, subrayado fino. */
+@utility cta {
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  text-transform: uppercase;
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 4px;
+}
+@utility menu-item {
+  font-family: var(--font-sans);
+  font-size: var(--text-menu-sm);
+  line-height: var(--text-menu-sm--line-height);
+  text-transform: uppercase;
+  @media (width >= 64rem) {
+    font-size: var(--text-menu);
+    line-height: var(--text-menu--line-height);
+    /* Móviles: un nombre largo puede partirse en dos líneas; van juntas (interlineado corto) y el
+     aire va entre un nombre y otro, para que no parezcan dos. */
+  @media (width < 40rem) {
+    font-size: clamp(17px, 5vw, 20px);
+    line-height: 1.2;
+    padding-block: 0.15em;
+  }
+}
 }
 
 /* Solo la web (html.site): nada de esto toca el Studio ni el panel.
-   Medidas del diseño de Figma, hecho a 1512 px de ancho. */
+   Medidas del diseño de Figma, hecho a 1512 px de ancho.
+   --margin: el mismo espacio a los lados, arriba y abajo en toda la web. La cabecera mide ese margen
+   arriba y abajo más el logo (25 px), así el logo queda a --margin del borde de arriba. */
 :root {
   --margin: 20px;
-  --header-h: 70px;
+  --header-h: calc(var(--margin) * 2 + 25px);
+  /* Separación entre la cabecera y el contenido: un margen (colecciones, fragancias, menú…); en
+     workshops, cada workshop y el carrito, más aire (90 px en móvil, 120 en escritorio). */
+  --page-top: calc(var(--header-h) + var(--margin));
+  --page-top-wide: calc(var(--header-h) + 90px);
 }
 @media (min-width: 1024px) {
   :root {
     --margin: 35px;
-    --header-h: 90px;
+    --page-top-wide: calc(var(--header-h) + 120px);
   }
+}
+/* Sin el «rebote» del navegador al pasarse del principio o del final de la página (trackpad o
+   móvil): el scroll se para en seco. */
+html.site,
+html.site body {
+  overscroll-behavior-y: none;
 }
 html.site body {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  background: #fff;
+  background: var(--color-cream);
   color: #000;
-  font-family: var(--font-amiri), "Times New Roman", serif;
-  font-size: 14px;
+  font-family: var(--font-serif);
+  font-size: var(--text-nav);
   line-height: 1;
   -webkit-font-smoothing: antialiased;
 }
@@ -35,17 +143,33 @@ html.site main {
   flex-direction: column;
 }
 
-/* Cabecera en blanco en las páginas que empiezan con foto o vídeo (marcadas con data-header="light"). */
-html.site:has([data-header="light"]) .site-header {
-  color: #fff;
+/* Con el desplegable de «Explore the collection» abierto (fondo crema), la cabecera va en negro. */
+html.site[data-menu-open] .site-header {
+  color: #000;
+}
+/* Con el carrito rápido abierto (crema, a la derecha): «Carrito» en negro; en móvil y tableta, donde
+   ocupa todo el ancho, toda la cabecera. */
+html.site[data-bag-open] .site-header [data-bag-link] {
+  color: #000;
+}
+@media (width < 64rem) {
+  html.site[data-bag-open] .site-header {
+    color: #000;
+  }
+}
+/* Móvil y tableta: el número del carrito de la cabecera se convierte en la X de cerrar mientras el
+   carrito lateral está abierto (components/BagLink.tsx). */
+html.site[data-bag-open] .bag-count,
+html.site:not([data-bag-open]) .bag-close {
+  display: none;
 }
 
-/* Enlaces y botones: más claros al pasar el ratón (solo con ratón; no los que llevan foto). */
+/* Enlaces y botones: más claros al pasar el ratón (solo con ratón; no los que llevan foto ni el logo: data-no-hover). */
 html.site :is(a, button):not(:has(img)) {
   transition: opacity 0.2s ease;
 }
 @media (hover: hover) {
-  html.site :is(a, button:not(:disabled)):not(:has(img)):hover {
+  html.site :is(a, button:not(:disabled)):not(:has(img), [data-no-hover]):hover {
     opacity: 0.5;
   }
 }
@@ -77,8 +201,16 @@ html.site :is(a, button):not(:has(img)) {
   }
 }
 
+/* La manita en todo lo que se pulsa (Tailwind la quita): botones, desplegables, casillas y el
+   selector de archivos; en la web y en el panel. */
 @layer base {
-  button:not(:disabled) {
+  button:not(:disabled),
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  label:has(> input[type="radio"]:not(:disabled)) {
     cursor: pointer;
   }
 }

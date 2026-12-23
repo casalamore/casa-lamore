@@ -1,9 +1,22 @@
--- Tabla de solicitudes (inquiries) de la Bag. Se pega una sola vez en Neon → SQL Editor → Run.
+-- Tabla de solicitudes (inquiries) de la Bag. Se pega una sola vez en Neon → SQL Editor → Run
+-- (para una base de datos nueva, p. ej. la de Aina; incluye ya el cambio de 002).
 -- Importes en céntimos (9000 = 90,00 €). El total se calcula solo al añadir el envío.
+
+-- Número de la solicitud: aleatorio, de 5 cifras (los clientes no saben cuántos pedidos hay).
+create or replace function random_inquiry_number() returns integer
+language plpgsql volatile as $$
+declare n integer;
+begin
+  loop
+    n := 10000 + floor(random() * 90000)::integer;
+    exit when not exists (select 1 from inquiries where number = n);
+  end loop;
+  return n;
+end $$;
 
 create table if not exists inquiries (
   id               uuid primary key default gen_random_uuid(),
-  number           integer generated always as identity (start with 1001) unique,
+  number           integer not null unique default random_inquiry_number(),
   -- Evita duplicados si alguien pulsa «Inquiry» dos veces.
   request_key      uuid not null unique,
   created_at       timestamptz not null default now(),

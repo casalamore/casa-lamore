@@ -1,28 +1,46 @@
-'use client'
+"use client";
 
 /**
- * This configuration is used to for the Sanity Studio that’s mounted on the `/app/studio/[[...tool]]/page.tsx` route
+ * Configuración del Studio de Sanity (el panel de Aina), en /studio de la propia web
+ * (app/(studio)/studio/[[...tool]]/page.tsx). Como el de Cousas.
  */
+import { esESLocale } from "@sanity/locale-es-es";
+import { defineConfig } from "sanity";
+import { media, mediaAssetSource } from "sanity-plugin-media";
+import { structureTool } from "sanity/structure";
+import { dataset, projectId } from "./sanity/env";
+import { schema } from "./sanity/schemaTypes";
+import { SINGLETONS, structure } from "./sanity/structure";
 
-import {visionTool} from '@sanity/vision'
-import {defineConfig} from 'sanity'
-import {structureTool} from 'sanity/structure'
-
-// Go to https://www.sanity.io/docs/api-versioning to learn how API versioning works
-import {apiVersion, dataset, projectId} from './sanity/env'
-import {schema} from './sanity/schemaTypes'
-import {structure} from './sanity/structure'
+const SINGLETON_TYPES = new Set([...SINGLETONS.map((s) => s.type), "settings"]);
 
 export default defineConfig({
-  basePath: '/studio',
+  name: "casa-lamore",
+  title: "Casa Lamore",
+  basePath: "/studio",
   projectId,
   dataset,
-  // Add and edit the content schema in the './sanity/schemaTypes' folder
-  schema,
-  plugins: [
-    structureTool({structure}),
-    // Vision is for querying with GROQ from inside the Studio
-    // https://www.sanity.io/docs/the-vision-plugin
-    visionTool({defaultApiVersion: apiVersion}),
-  ],
-})
+  schema: {
+    ...schema,
+    // Las páginas fijas y los ajustes no se crean desde «+» (ya existen, una de cada).
+    templates: (prev) => prev.filter((t) => !SINGLETON_TYPES.has(t.schemaType)),
+  },
+  // …ni se duplican ni se borran.
+  document: {
+    actions: (prev, { schemaType }) =>
+      SINGLETON_TYPES.has(schemaType) ? prev.filter(({ action }) => action && ["publish", "discardChanges", "restore"].includes(action)) : prev,
+  },
+  // Barra de arriba: «Contenido» y «Media» (todas las fotos subidas, con búsqueda y etiquetas, y
+  // aviso si una ya está subida; sanity-plugin-media). El Studio, en español. Sin «Vision» (consultas
+  // GROQ, solo para programar), «Releases» ni publicaciones programadas.
+  plugins: [structureTool({ structure, title: "Contenido" }), media(), esESLocale()],
+  tools: (prev) => prev.map((tool) => (tool.name === "media" ? { ...tool, title: "Media" } : tool)),
+  releases: { enabled: false },
+  scheduledDrafts: { enabled: false },
+  // Al elegir una foto o un vídeo en cualquier campo, solo la biblioteca de «Media» (que también
+  // sube archivos nuevos): sin las opciones repetidas de Sanity («Subir» y «Buscar») al lado.
+  form: {
+    image: { assetSources: (prev) => prev.filter((source) => source === mediaAssetSource) },
+    file: { assetSources: (prev) => prev.filter((source) => source === mediaAssetSource) },
+  },
+});

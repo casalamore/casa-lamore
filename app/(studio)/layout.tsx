@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { StudioTitle } from "./StudioTitle";
 
 // El Studio nunca sale en buscadores.
 export const metadata: Metadata = {
@@ -12,7 +13,10 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">
-      <body style={{ margin: 0 }}>{children}</body>
+      <body style={{ margin: 0 }}>
+        <StudioTitle />
+        {children}
+      </body>
     </html>
   );
 }

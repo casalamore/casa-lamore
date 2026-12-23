@@ -1,34 +1,31 @@
-import Image from "next/image";
 import Link from "next/link";
-import type { Product } from "@/lib/products";
+import { formatPrice } from "@/lib/format";
+import { Picture } from "@/components/Picture";
+import type { Product } from "@/lib/content";
 
-/** Tarjeta de la colección: número, foto, nombre, descripción corta, añadir y enlace a la ficha. */
+/**
+ * Producto de la colección. Escritorio: a la izquierda «( 01 )» arriba y, abajo, el nombre, la
+ * descripción corta y el precio; a la derecha la foto (3:4). Medidas del diseño a 1512: columna de
+ * texto de 253 px y foto de 349 × 466. Móvil: la foto arriba y los textos debajo.
+ */
 export function ProductCard({ product, number }: { product: Product; number: string }) {
-  const href = `/product/${product.slug}`;
+  const href = product.href;
   return (
-    <li className="flex flex-col items-start">
-      <p className="text-[16px]">( {number} )</p>
-      <Link href={href} prefetch tabIndex={-1} aria-hidden className="mt-[31px] block w-full">
-        {/* Proporción del diseño: 193,5 × 218. */}
-        <Image
-          src={product.image.src}
-          alt={product.image.alt}
-          width={product.image.width}
-          height={product.image.height}
-          unoptimized
-          className="aspect-[387/436] w-full object-cover"
-        />
+    <li className="flex flex-col gap-[20px] lg:shrink-0 lg:flex-row-reverse lg:gap-0">
+      <Link href={href} prefetch tabIndex={-1} aria-hidden className="block w-full lg:w-[var(--photo-w)] lg:shrink-0">
+        <Picture photo={product.image} className="aspect-[3/4] w-full" />
       </Link>
-      <h2 className="mt-[15px] text-[16px] uppercase">
-        <Link href={href} prefetch>{product.name}</Link>
-      </h2>
-      <p className="mt-[13px] max-w-[175px]">{product.summary}</p>
-      <div className="mt-auto flex flex-col items-start pt-[31px]">
-        {/* Sin acción hasta que esté hecha la Bag. */}
-        <button type="button">Add to cart</button>
-        <Link href={href} prefetch className="mt-[6px] font-sans text-[11px] text-muted">
-          More info about the product
-        </Link>
+      <div className="flex flex-col justify-between text-body lg:w-[16.7vw] lg:pb-[22px] lg:pt-[4px]">
+        <p className="hidden lg:block">( {number} )</p>
+        <div>
+          <h2 className="uppercase">
+            <Link href={href} prefetch>
+              {product.name}
+            </Link>
+          </h2>
+          <p className="mt-[18px] max-w-[180px]">{product.summary}</p>
+          <p className="mt-[24px] lg:mt-[60px]">{formatPrice(product.priceCents)}</p>
+        </div>
       </div>
     </li>
   );

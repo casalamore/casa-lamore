@@ -1,20 +1,6 @@
-export const apiVersion =
-  process.env.NEXT_PUBLIC_SANITY_API_VERSION || '2026-12-16'
-
-export const dataset = assertValue(
-  process.env.NEXT_PUBLIC_SANITY_DATASET,
-  'Missing environment variable: NEXT_PUBLIC_SANITY_DATASET'
-)
-
-export const projectId = assertValue(
-  process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
-  'Missing environment variable: NEXT_PUBLIC_SANITY_PROJECT_ID'
-)
-
-function assertValue<T>(v: T | undefined, errorMessage: string): T {
-  if (v === undefined) {
-    throw new Error(errorMessage)
-  }
-
-  return v
-}
+// Datos del proyecto de Sanity (sanity.io/manage). Van con NEXT_PUBLIC_ porque el Studio (/studio)
+// los necesita también en el navegador; no son secretos.
+export const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || "sin-proyecto";
+export const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET || "production";
+// Versión de la API de Sanity con la que se escribió esta web (no cambiarla sin probar).
+export const apiVersion = "2026-12-16";
