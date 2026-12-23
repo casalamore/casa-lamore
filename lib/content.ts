@@ -1,5 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { sanity } from "@/lib/sanity/client";
+import { draftMode } from "next/headers";
+import { stegaClean } from "next-sanity";
+import { previewClient, readToken, sanity } from "@/lib/sanity/client";
 import { collectionHref, productHref, workshopHref, type MenuData } from "@/lib/navigation";
 import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/image";
 
@@ -102,7 +104,9 @@ async function getRaw(): Promise<Raw> {
   "use cache";
   cacheLife({ stale: 300, revalidate: REVALIDATE, expire: 60 * 60 * 24 * 7 });
   cacheTag("content");
-  return sanity.fetch<Raw>(`{
+  // Vista previa del Studio (modo borrador): Next.js no guarda nada en caché y se leen los borradores.
+  const preview = (await draftMode()).isEnabled && !!readToken;
+  return (preview ? previewClient() : sanity).fetch<Raw>(`{
     "collections": *[_type == "collection" && defined(slug.current)] | order(orderRank) { name, "slug": slug.current },
     "products": *[_type == "product" && defined(slug.current) && defined(collection)] | order(orderRank) {
       name, "slug": slug.current, "collection": collection->slug.current, "collectionName": collection->name,
@@ -254,7 +258,8 @@ export async function getProduct(slug: string): Promise<{ product: Product; numb
 }
 
 /** Lo que el carrito guarda de un producto. */
-export const bagItemOf = (p: Product) => ({ slug: p.slug, name: p.name, priceCents: p.priceCents, image: p.image?.src ?? "" });
+/** Lo que se guarda en el carrito (sin las marcas de la vista previa del Studio). */
+export const bagItemOf = (p: Product) => ({ slug: p.slug, name: stegaClean(p.name), priceCents: p.priceCents, image: p.image?.src ?? "" });
 
 /**
  * Para generateStaticParams: con la caché de Next.js, una página con [slug] necesita al menos uno.

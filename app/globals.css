@@ -44,8 +44,6 @@
       transform: translateX(32px);
     }
   }
-  /* Cada página nueva, fundiéndose desde el crema del fondo (app/(site)/template.tsx). */
-  --animate-page-in: fade-in 0.45s ease-out;
   /* Y al irse, lo mismo al revés. */
   --animate-fade-out: fade-out 0.3s ease-in forwards;
   --animate-slide-out: slide-out 0.3s ease-in forwards;
@@ -58,6 +56,13 @@
     to {
       opacity: 0;
       transform: translateX(32px);
+    }
+  }
+  /* Móvil: al añadir un producto, el «(2)» del carrito da un pequeño salto. */
+  --animate-bump: bump 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  @keyframes bump {
+    30% {
+      transform: translateY(-3px) scale(1.25);
     }
   }
 }
@@ -213,4 +218,23 @@ html.site :is(a, button):not(:has(img)) {
   label:has(> input[type="radio"]:not(:disabled)) {
     cursor: pointer;
   }
+}
+
+/* Autocompletar del navegador: sin el fondo amarillo/azul que pone Chrome o Safari. El campo se queda
+   con su fondo (crema en la web; blanco en el panel) y el texto en su color. El fondo propio del
+   navegador no se puede quitar: se tapa con una sombra interior del color del campo y se retrasa su
+   cambio de color para que no llegue a verse. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+select:-webkit-autofill,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: currentColor;
+  caret-color: currentColor;
+  -webkit-box-shadow: 0 0 0 1000px var(--autofill-bg, #fff) inset;
+  box-shadow: 0 0 0 1000px var(--autofill-bg, #fff) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+html.site {
+  --autofill-bg: var(--color-cream);
 }

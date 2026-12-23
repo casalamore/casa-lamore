@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ProductDetail } from "@/components/ProductDetail";
 import { getProduct, getProducts, staticSlugs } from "@/lib/content";
 import { productHref } from "@/lib/navigation";
+import { stegaClean } from "next-sanity";
 import { pageMetadata, SITE_NAME, siteUrl } from "@/lib/seo";
 
 // La ficha se prepara entera antes de responder: así una que no existe devuelve un 404 de verdad (si
@@ -50,7 +51,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(stegaClean(jsonLd)).replace(/</g, "\\u003c") }} />
       <ProductDetail product={product} number={found.number} />
     </>
   );

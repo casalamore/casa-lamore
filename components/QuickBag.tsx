@@ -41,6 +41,16 @@ export function QuickBag() {
     setBusy(false);
     setPinned(false);
   });
+  // Al cambiar de página (también yendo a «Checkout» y volviendo luego con un enlace a la misma
+  // página), cerrado: si no, volvería a salir abierto en la página donde se abrió.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpenOn(null);
+    setClosing(false);
+    setBusy(false);
+    setPinned(false);
+  }
   const open = openOn === pathname && !!items?.length;
 
   // Abierto: la cabecera que queda encima va en negro (app/globals.css).
@@ -138,7 +148,7 @@ export function QuickBag() {
           <BagLine key={i.slug} item={i} />
         ))}
       </ul>
-      <div className="px-[var(--margin)] pb-[calc(var(--margin)+env(safe-area-inset-bottom))]">
+      <div className="px-[var(--margin)] pb-[calc(var(--margin)*2+env(safe-area-inset-bottom))] lg:pb-[calc(var(--margin)+env(safe-area-inset-bottom))]">
         <div className="flex justify-between pt-[18px] uppercase">
           <span>Subtotal</span>
           <span>{formatPrice(subtotal)}</span>

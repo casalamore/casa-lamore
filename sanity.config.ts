@@ -7,9 +7,11 @@
 import { esESLocale } from "@sanity/locale-es-es";
 import { defineConfig } from "sanity";
 import { media, mediaAssetSource } from "sanity-plugin-media";
+import { presentationTool } from "sanity/presentation";
 import { structureTool } from "sanity/structure";
 import { dataset, projectId } from "./sanity/env";
 import { schema } from "./sanity/schemaTypes";
+import { resolve } from "./sanity/presentation";
 import { SINGLETONS, structure } from "./sanity/structure";
 
 const SINGLETON_TYPES = new Set([...SINGLETONS.map((s) => s.type), "settings"]);
@@ -33,7 +35,13 @@ export default defineConfig({
   // Barra de arriba: «Contenido» y «Media» (todas las fotos subidas, con búsqueda y etiquetas, y
   // aviso si una ya está subida; sanity-plugin-media). El Studio, en español. Sin «Vision» (consultas
   // GROQ, solo para programar), «Releases» ni publicaciones programadas.
-  plugins: [structureTool({ structure, title: "Contenido" }), media(), esESLocale()],
+  plugins: [
+    structureTool({ structure, title: "Contenido" }),
+    // «Vista previa»: la web al lado del formulario, con los cambios sin publicar (app/api/draft-mode).
+    presentationTool({ title: "Vista previa", resolve, previewUrl: { previewMode: { enable: "/api/draft-mode/enable" } } }),
+    media(),
+    esESLocale(),
+  ],
   tools: (prev) => prev.map((tool) => (tool.name === "media" ? { ...tool, title: "Media" } : tool)),
   releases: { enabled: false },
   scheduledDrafts: { enabled: false },

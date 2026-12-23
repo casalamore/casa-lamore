@@ -31,7 +31,9 @@ type Shipping =
   | { kind: "pending" };
 /** Campos: 16 px en el móvil (con menos, el iPhone amplía la página al tocarlos) y 11 en escritorio. */
 const RED = "var(--color-error)";
-const control = "w-full bg-transparent pb-[4.5px] pt-[6px] text-body text-black outline-none lg:text-caption";
+const control = "w-full bg-transparent pb-[4.5px] pt-[6px] text-[13px] leading-[16px] text-black outline-none lg:text-caption";
+/** Desplegable: como un campo, sin el relleno ni la flecha del navegador (la suya, fina, a la derecha). */
+const selectControl = `${control} appearance-none rounded-none bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2212%22%20height=%2212%22%20fill=%22none%22%20stroke=%22%23000%22%20stroke-width=%221%22%3E%3Cpath%20d=%22M2.5%204.5%206%208l3.5-3.5%22/%3E%3C/svg%3E')] bg-[length:12px_12px] bg-[position:right_center] bg-no-repeat pr-[20px]`;
 
 /**
  * Contenido del carrito (en el navegador): productos con sus unidades, el formulario de envío y
@@ -114,7 +116,7 @@ export function Bag({ countries }: { countries: string[] }) {
     return (
       <>
         <h1 className={title}>Carrito</h1>
-        <div className="min-h-[300px]" />
+        <div data-loading className="min-h-[300px]" />
       </>
     );
   if (!items.length) {
@@ -197,7 +199,9 @@ export function Bag({ countries }: { countries: string[] }) {
     <>
       <h1 className={title}>Carrito</h1>
       {/* Escritorio: las dos columnas, del mismo ancho (480 px), juntas a ambos lados del centro de la pantalla. */}
-      <div className="grid gap-[110px] lg:grid-cols-2 lg:gap-x-[80px]">
+      {/* Móvil: el formulario, el resumen y, al final, el aviso y «Inquiry». Escritorio: el resumen a la
+          izquierda y, a la derecha, el formulario con el aviso y «Inquiry» debajo. */}
+      <div className="grid lg:grid-cols-2 lg:gap-x-[80px]">
         {/* Productos (escritorio: se quedan quietos mientras se rellena el formulario). Si no caben en
             la pantalla, suben con la página hasta que se ve el total, con aire por abajo, y ahí se
             quedan quietos (--bag-h: su altura, medida aquí). */}
@@ -210,7 +214,7 @@ export function Bag({ countries }: { countries: string[] }) {
             ro.observe(el);
             return () => ro.disconnect();
           }}
-          className="w-full lg:sticky lg:top-[min(var(--page-top-wide),calc(100svh-var(--bag-h,0px)-var(--margin)*2))] lg:max-w-[480px] lg:self-start lg:justify-self-end"
+          className="order-2 mt-[110px] w-full lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:sticky lg:top-[min(var(--page-top-wide),calc(100svh-var(--bag-h,0px)-var(--margin)*2))] lg:max-w-[480px] lg:self-start lg:justify-self-end"
         >
           <ul>
             {items.map((i) => (
@@ -247,13 +251,14 @@ export function Bag({ countries }: { countries: string[] }) {
 
         {/* Datos de envío, en el orden de un checkout: contacto, país y dirección. */}
         <form
+          id="bag-form"
           noValidate
           onSubmit={onSubmit}
           onChange={(e) => {
             const name = (e.target as unknown as HTMLInputElement).name;
             if (invalid.includes(name)) setInvalid(invalid.filter((n) => n !== name));
           }}
-          className="w-full font-sans text-caption lg:max-w-[480px] lg:justify-self-start"
+          className="order-1 w-full font-sans text-caption lg:order-none lg:col-start-2 lg:row-start-1 lg:max-w-[480px] lg:justify-self-start"
         >
           <h2 className="font-serif text-body uppercase">Contact</h2>
           <div className="mt-[10px]">
@@ -272,7 +277,7 @@ export function Bag({ countries }: { countries: string[] }) {
                 }}
                 required
                 autoComplete="country"
-                className={control}
+                className={selectControl}
               >
                 {options.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -312,7 +317,7 @@ export function Bag({ countries }: { countries: string[] }) {
                   onChange={(e) => setRegion(e.target.value)}
                   required
                   autoComplete="address-level1"
-                  className={control}
+                  className={selectControl}
                 >
                   <option value="" disabled>
                     Select
@@ -343,19 +348,22 @@ export function Bag({ countries }: { countries: string[] }) {
             {/* Campo trampa para robots: las personas no lo ven. */}
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
           </div>
+        </form>
 
-          <p className="mt-[25px] text-muted">
-            Nothing is charged now. You will receive an email with the total and how to pay (Bizum or PayPal).
-          </p>
+        {/* El aviso y «Inquiry» (envía el formulario de arriba: form="bag-form"). */}
+        <div className="order-3 mt-[40px] w-full font-sans text-caption lg:col-start-2 lg:row-start-2 lg:mt-[25px] lg:max-w-[480px] lg:justify-self-start">
+          <p className="text-muted">Nothing is charged now. You will receive an email with the total and how to pay (Bizum or PayPal).</p>
           {error && (
             <p role="alert" className="mt-[15px]" style={{ color: RED }}>
               {error}
             </p>
           )}
-          <button type="submit" disabled={sending} className="cta mt-[30px] disabled:opacity-40">
-            {sending ? "Sending…" : "Inquiry"}
-          </button>
-        </form>
+          <div className="mt-[30px] flex justify-end">
+            <button type="submit" form="bag-form" disabled={sending} className="cta disabled:opacity-40">
+              {sending ? "Sending…" : "Inquiry"}
+            </button>
+          </div>
+        </div>
       </div>
     </>
   );

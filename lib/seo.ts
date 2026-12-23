@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stegaClean } from "next-sanity";
 import type { Photo } from "@/lib/content";
 
 // SEO automático: cada página saca su título, descripción y foto para compartir de lo que ya hay en
@@ -30,8 +31,9 @@ export function clip(text: string | null | undefined, max = 160): string {
  * Metadatos de una página: título, descripción, dirección canónica y foto para redes.
  */
 export function pageMetadata({ title, description, path, image }: { title?: string; description?: string; path: string; image?: Photo | null }): Metadata {
-  const t = title;
-  const d = clip(description) || undefined;
+  // Sin las marcas invisibles de la vista previa del Studio.
+  const t = stegaClean(title);
+  const d = clip(stegaClean(description)) || undefined;
   const img = image;
   const images = img ? [{ url: img.src, width: img.width, height: img.height, alt: t || SITE_NAME }] : undefined;
   return {

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { fontVariables } from "@/app/fonts";
+import { DraftTools } from "@/components/DraftTools";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { PageFade } from "@/components/PageFade";
 import { getHome, getMenuData } from "@/lib/content";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/seo";
 import "../globals.css";
@@ -52,8 +54,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           }}
         />
         <Header />
-        <main>{children}</main>
+        <main>
+          <PageFade>{children}</PageFade>
+        </main>
         <Footer contact={contact} />
+        <DraftTools />
         {/* Arranque (zoom de los campos en iPhone): public/boot.js. */}
         <script async src="/boot.js" />
       </body>

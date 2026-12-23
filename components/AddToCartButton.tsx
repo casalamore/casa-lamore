@@ -29,7 +29,8 @@ export function AddToCartButton({
       onClick={() => {
         addToBag(item);
         setAdded(true);
-        showQuickBag();
+        // Escritorio: se abre el carrito rápido. Móvil y tableta: solo salta el «(2)» de la cabecera.
+        if (window.matchMedia("(min-width: 1024px)").matches) showQuickBag();
       }}
     >
       {added ? addedLabel : label}
