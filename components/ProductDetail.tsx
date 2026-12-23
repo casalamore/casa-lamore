@@ -33,16 +33,18 @@ export function ProductDetail({ product, number }: { product: Product; number: s
             {[product.scent, product.weight ? `${product.weight}gr` : ""].filter(Boolean).join("  -  ")}
           </p>
         )}
-        <div className="mt-[26px] grid w-full max-w-[400px] gap-[14px] font-sans text-caption lg:max-w-[520px]">
+        <div className="mt-[26px] grid w-full max-w-[560px] gap-[14px] font-sans text-caption lg:max-w-[520px]">
           {product.description.map((text) => (
             <p key={text}>{text}</p>
           ))}
         </div>
         <p className="mt-[26px] font-sans text-caption">{formatPrice(product.priceCents)}</p>
-        <div className="mt-[32px] w-full max-w-[380px] lg:mt-[clamp(10px,12svh-60px,45px)] lg:max-w-[500px]">
+        <div className="mt-[32px] w-full max-w-[560px] lg:mt-[clamp(10px,12svh-60px,45px)] lg:max-w-[500px]">
           <Accordion items={product.details} name="product-details" />
         </div>
-        <div className="mt-[52px] lg:mt-[clamp(24px,16svh-80px,64px)]">
+        {/* Móvil y tableta: a la derecha, alineado con el final del acordeón. Descripción, acordeón y
+            botón con el mismo ancho (todo el de la pantalla en móvil; hasta 560 px en tableta). */}
+        <div className="mt-[52px] flex w-full max-w-[560px] justify-end lg:mt-[clamp(24px,16svh-80px,64px)] lg:block lg:w-auto lg:max-w-none">
           <AddToCartButton item={bagItemOf(product)} className="cta text-[14px]! leading-[18px]! lg:text-caption! lg:leading-[14px]!" />
         </div>
       </div>

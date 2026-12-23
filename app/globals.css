@@ -71,6 +71,17 @@
    - eyebrow: etiquetas pequeñas en mayúsculas espaciadas («New drop», «The fragrances», el nombre
      de la colección). El color va aparte (text-muted, text-white…).
    - menu-item: el menú de colecciones y los aromas, en Geist y en mayúsculas. */
+/* Línea fina (0,5 px) bajo un bloque, dibujada como fondo y no como borde: Safari en iPhone a veces no
+   pinta los bordes de 0,5 px (faltaba la del primer campo del carrito y la del primer apartado del
+   acordeón). Color: --hairline (negro por defecto). */
+@utility hairline-b {
+  background-image: linear-gradient(var(--hairline, #000), var(--hairline, #000));
+  background-size: 100% 0.5px;
+  background-position: bottom;
+  background-repeat: no-repeat;
+  padding-bottom: 0.5px;
+}
+
 @utility eyebrow {
   font-family: var(--font-sans);
   font-size: var(--text-caption);
@@ -125,11 +136,13 @@
     --page-top-wide: calc(var(--header-h) + 120px);
   }
 }
-/* Sin el «rebote» del navegador al pasarse del principio o del final de la página (trackpad o
-   móvil): el scroll se para en seco. */
-html.site,
-html.site body {
-  overscroll-behavior-y: none;
+/* Con ratón o trackpad, sin el «rebote» del navegador al pasarse del principio o del final de la
+   página: el scroll se para en seco. En móvil y tableta, el rebote y la inercia normales. */
+@media (hover: hover) and (pointer: fine) {
+  html.site,
+  html.site body {
+    overscroll-behavior-y: none;
+  }
 }
 html.site body {
   display: flex;
@@ -180,30 +193,12 @@ html.site :is(a, button):not(:has(img)) {
 }
 /* Desplegables de la ficha: se abren y se cierran con suavidad en los navegadores que lo permiten (en
    los demás, de golpe). */
-.accordion {
-  interpolate-size: allow-keywords;
-}
-.accordion::details-content {
-  height: 0;
-  overflow: clip;
-  transition:
-    height 0.3s ease,
-    content-visibility 0.3s allow-discrete;
-}
-.accordion[open]::details-content {
-  height: auto;
-}
 .accordion summary {
   list-style: none;
   cursor: pointer;
 }
 .accordion summary::-webkit-details-marker {
   display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .accordion::details-content {
-    transition: none;
-  }
 }
 
 /* La manita en todo lo que se pulsa (Tailwind la quita): botones, desplegables, casillas y el

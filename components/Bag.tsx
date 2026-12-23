@@ -221,7 +221,8 @@ export function Bag({ countries }: { countries: string[] }) {
               <BagLine key={i.slug} item={i} compact />
             ))}
           </ul>
-          <dl className="mt-[20px] grid gap-[10px] text-body">
+          {/* Misma separación bajo la línea que encima (el hueco del último producto: 21 px, 18 en escritorio; BagLine «compact»), contando el aire de la letra. */}
+          <dl className="mt-[17px] grid gap-[10px] text-body lg:mt-[14px]">
             <div className="flex justify-between gap-[15px]">
               <dt>Subtotal</dt>
               <dd>{formatPrice(subtotal)}</dd>
@@ -372,7 +373,7 @@ export function Bag({ countries }: { countries: string[] }) {
 /** Un campo con su nombre encima y la línea debajo. */
 function Box({ label, invalid = false, children }: { label: string; invalid?: boolean; children: React.ReactNode }) {
   return (
-    <label className="block border-b-[0.5px] border-black" style={invalid ? { borderColor: RED } : undefined}>
+    <label className="hairline-b block" style={invalid ? ({ "--hairline": RED } as React.CSSProperties) : undefined}>
       <span className="block pt-[15px] text-muted" style={invalid ? { color: RED } : undefined}>
         {label}
       </span>

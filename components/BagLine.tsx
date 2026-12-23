@@ -14,7 +14,7 @@ import { productHref } from "@/lib/navigation";
 export function BagLine({ item, compact = false }: { item: BagItem; compact?: boolean }) {
   const photo = `aspect-[3/4] w-[80px] ${compact ? "lg:w-[60px]" : ""}`;
   return (
-    <li className={`flex gap-[15px] border-b-[0.5px] border-black py-[15px] first:pt-0 ${compact ? "lg:py-[12px]" : ""}`}>
+    <li className={`flex gap-[15px] border-b-[0.5px] border-black py-[15px] first:pt-0 ${compact ? "last:pb-[21px] lg:py-[12px] lg:last:pb-[18px]" : ""}`}>
       <Link href={productHref(item.slug)} className="shrink-0">
         {item.image ? (
           <Image src={item.image} alt={item.name} width={80} height={107} unoptimized className={`${photo} object-cover`} />
