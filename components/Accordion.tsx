@@ -30,7 +30,7 @@ export function Accordion({ items, name }: { items: Item[]; name: string }) {
               {/* A la derecha, «+» cerrado y «−» abierto. */}
               <summary className="flex justify-between gap-[15px] pb-[4.5px] pt-[15px] text-muted">
                 {item.title}
-                <span aria-hidden className="text-black">
+                <span aria-hidden>
                   <span className="group-open:hidden">+</span>
                   <span className="hidden group-open:inline">−</span>
                 </span>
