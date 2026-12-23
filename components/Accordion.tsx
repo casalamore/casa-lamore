@@ -23,10 +23,21 @@ export function Accordion({ items, name }: { items: Item[]; name: string }) {
       ))}
       <div className="self-start [grid-area:1/1]">
         {items.map((item) => (
-          <details key={item.title} name={name} className="accordion border-b-[0.5px] border-black">
-            <summary className="pb-[4.5px] pt-[15px] text-muted">{item.title}</summary>
-            <p className="whitespace-pre-line pb-[15px] pt-[8px]">{item.text}</p>
-          </details>
+          // La línea va en un <div> alrededor y no en el propio <details>: Safari en iPhone a veces no
+          // pintaba la del primero.
+          <div key={item.title} className="border-b-[0.5px] border-black">
+            <details name={name} className="accordion group">
+              {/* A la derecha, «+» cerrado y «−» abierto. */}
+              <summary className="flex justify-between gap-[15px] pb-[4.5px] pt-[15px] text-muted">
+                {item.title}
+                <span aria-hidden className="text-black">
+                  <span className="group-open:hidden">+</span>
+                  <span className="hidden group-open:inline">−</span>
+                </span>
+              </summary>
+              <p className="whitespace-pre-line pb-[15px] pt-[8px]">{item.text}</p>
+            </details>
+          </div>
         ))}
       </div>
     </div>
