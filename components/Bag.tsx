@@ -359,7 +359,7 @@ export function Bag({ countries }: { countries: string[] }) {
               {error}
             </p>
           )}
-          <div className="mt-[30px] flex justify-end">
+          <div className="mt-[30px] flex lg:justify-end">
             <button type="submit" form="bag-form" disabled={sending} className="cta disabled:opacity-40">
               {sending ? "Sending…" : "Inquiry"}
             </button>

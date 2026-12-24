@@ -13,9 +13,10 @@ const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
  * animación de altura hecha aquí (Web Animations): la de CSS (::details-content con height auto) no
  * funciona en Safari, y en iPhone se abrían de golpe. A la derecha, «+» cerrado y «−» abierto.
  *
- * En escritorio, el acordeón ocupa siempre el alto que tendría con su apartado más largo abierto: debajo hay copias
+ * El acordeón (en móvil y en escritorio) ocupa siempre el alto que tendría con su apartado más largo abierto: debajo hay copias
  * invisibles, una con cada apartado abierto, en la misma celda. Así al abrir o cerrar no se mueve
- * nada de lo que hay alrededor (el bloque está centrado en vertical).
+ * nada de lo que hay alrededor: ni «Añadir al carrito» de debajo ni, en escritorio, el bloque centrado
+ * en vertical.
  */
 export function Accordion({ items, name }: { items: Item[]; name: string }) {
   const list = useRef<HTMLDivElement>(null);
@@ -57,7 +58,7 @@ export function Accordion({ items, name }: { items: Item[]; name: string }) {
   return (
     <div className="grid font-sans text-caption">
       {items.map((open) => (
-        <div key={`sizer-${open.title}`} aria-hidden inert className="invisible [grid-area:1/1] max-lg:hidden">
+        <div key={`sizer-${open.title}`} aria-hidden inert className="invisible [grid-area:1/1]">
           {items.map((item) => (
             <div key={item.title} className="hairline-b">
               <div className="pb-[4.5px] pt-[15px]">{item.title}</div>
@@ -67,9 +68,10 @@ export function Accordion({ items, name }: { items: Item[]; name: string }) {
         </div>
       ))}
       <div ref={list} className="self-start [grid-area:1/1]">
-        {items.map((item) => (
+        {items.map((item, i) => (
           <div key={item.title} className="hairline-b">
-            <details name={name} className="accordion group">
+            {/* El primero, abierto al entrar. */}
+            <details name={name} open={i === 0} data-state={i === 0 ? "open" : "closed"} className="accordion group">
               <summary onClick={toggle} className="flex justify-between gap-[15px] pb-[4.5px] pt-[15px] text-muted">
                 {item.title}
                 <span aria-hidden>

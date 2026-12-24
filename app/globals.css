@@ -108,14 +108,7 @@
   @media (width >= 64rem) {
     font-size: var(--text-menu);
     line-height: var(--text-menu--line-height);
-    /* Móviles: un nombre largo puede partirse en dos líneas; van juntas (interlineado corto) y el
-     aire va entre un nombre y otro, para que no parezcan dos. */
-  @media (width < 40rem) {
-    font-size: clamp(17px, 5vw, 20px);
-    line-height: 1.2;
-    padding-block: 0.15em;
   }
-}
 }
 
 /* Solo la web (html.site): nada de esto toca el Studio ni el panel.
@@ -125,14 +118,16 @@
 :root {
   --margin: 20px;
   --header-h: calc(var(--margin) * 2 + 25px);
-  /* Separación entre la cabecera y el contenido: un margen (colecciones, fragancias, menú…); en
-     workshops, cada workshop y el carrito, más aire (90 px en móvil, 120 en escritorio). */
-  --page-top: calc(var(--header-h) + var(--margin));
+  /* Separación entre la cabecera y el contenido: 50 px en móvil y un margen en escritorio
+     (colecciones, fragancias, menú…); en workshops, cada workshop y el carrito, más aire (90 px en
+     móvil, 120 en escritorio). */
+  --page-top: calc(var(--header-h) + 50px);
   --page-top-wide: calc(var(--header-h) + 90px);
 }
 @media (min-width: 1024px) {
   :root {
     --margin: 35px;
+    --page-top: calc(var(--header-h) + var(--margin));
     --page-top-wide: calc(var(--header-h) + 120px);
   }
 }
