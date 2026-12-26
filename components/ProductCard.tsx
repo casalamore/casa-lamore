@@ -8,10 +8,10 @@ import type { Product } from "@/lib/content";
  * descripción corta y el precio; a la derecha la foto (3:4). Medidas del diseño a 1512: columna de
  * texto de 253 px y foto de 349 × 466. Móvil: la foto arriba y los textos debajo.
  */
-export function ProductCard({ product, number }: { product: Product; number: string }) {
+export function ProductCard({ product, number, className = "" }: { product: Product; number: string; className?: string }) {
   const href = product.href;
   return (
-    <li className="flex flex-col gap-[20px] lg:shrink-0 lg:flex-row-reverse lg:gap-0">
+    <li className={`flex flex-col gap-[20px] lg:shrink-0 lg:flex-row-reverse lg:gap-0 ${className}`}>
       <Link href={href} prefetch tabIndex={-1} aria-hidden className="block w-full lg:w-[var(--photo-w)] lg:shrink-0">
         <Picture photo={product.image} fade className="aspect-[3/4] w-full" />
       </Link>

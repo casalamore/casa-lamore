@@ -44,10 +44,11 @@ export function Footer({ contact }: { contact: MenuData["contact"] }) {
       ].filter(Boolean) as React.ReactElement[],
     },
   ];
+  // Móvil: el mismo espacio encima y debajo de cada línea (14 px).
   return (
-    <footer className="grid gap-y-[18px] bg-cream px-[var(--margin)] pb-[24px] pt-[60px] font-sans text-[13px] leading-[17px] text-black lg:grid-cols-3 lg:gap-x-[var(--margin)] lg:pb-[40px] lg:pt-[120px]">
+    <footer className="grid gap-y-[14px] bg-cream px-[var(--margin)] pb-[24px] pt-[60px] font-sans text-[13px] leading-[17px] text-black lg:grid-cols-3 lg:gap-x-[var(--margin)] lg:pb-[40px] lg:pt-[120px]">
       {columns.map((c) => (
-        <div key={c.title} className="border-t-[0.5px] border-black pt-[12px] lg:pt-[22px]">
+        <div key={c.title} className="border-t-[0.5px] border-black pt-[14px] lg:pt-[22px]">
           <ul className="grid justify-items-start gap-[4px]">
             {c.items.map((item) => (
               <li key={item.key}>{item}</li>
