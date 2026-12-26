@@ -21,5 +21,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url(WORKSHOPS_HREF, 0.6),
     ...workshops.map((w) => url(w.href, 0.5)),
     url("/about", 0.6),
+    url("/cookies", 0.1),
   ];
 }

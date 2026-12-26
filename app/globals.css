@@ -58,13 +58,6 @@
       transform: translateX(32px);
     }
   }
-  /* Móvil: al añadir un producto, el «(2)» del carrito da un pequeño salto. */
-  --animate-bump: bump 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-  @keyframes bump {
-    30% {
-      transform: translateY(-3px) scale(1.25);
-    }
-  }
 }
 
 /* Estilos de texto de la web (además de la escala de tamaños del tema):
@@ -100,10 +93,12 @@
   text-decoration-thickness: 0.5px;
   text-underline-offset: 4px;
 }
+/* Nombres de colecciones y fragancias (Home y desplegable de escritorio). En móvil, del mismo
+   tamaño que en el menú del móvil (14 px) y con el mismo paso entre líneas (18 + 8 px). */
 @utility menu-item {
   font-family: var(--font-sans);
-  font-size: var(--text-menu-sm);
-  line-height: var(--text-menu-sm--line-height);
+  font-size: 14px;
+  line-height: 26px;
   text-transform: uppercase;
   @media (width >= 64rem) {
     font-size: var(--text-menu);
@@ -188,13 +183,6 @@ html.site :is(a, button):not(:has(img)) {
 }
 /* Desplegables de la ficha: se abren y se cierran con suavidad en los navegadores que lo permiten (en
    los demás, de golpe). */
-.accordion summary {
-  list-style: none;
-  cursor: pointer;
-}
-.accordion summary::-webkit-details-marker {
-  display: none;
-}
 
 /* La manita en todo lo que se pulsa (Tailwind la quita): botones, desplegables, casillas y el
    selector de archivos; en la web y en el panel. */

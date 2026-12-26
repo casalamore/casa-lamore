@@ -32,7 +32,7 @@ export function CollectionsMenu({
       </ul>
       {fragrances.length > 0 && (
         <>
-          <h2 className={`eyebrow mt-[96px] ${muted}`}>
+          <h2 className={`eyebrow mt-[56px] ${muted}`}>
             <Link href={FRAGRANCES_HREF} onClick={onNavigate}>
               The fragrances
             </Link>

@@ -16,6 +16,7 @@ export function Footer({ contact }: { contact: MenuData["contact"] }) {
       items: [
         <Link key="about" href="/about">About</Link>,
         <Link key="workshops" href="/workshops">Workshops</Link>,
+        <Link key="cookies" href="/cookies">Cookies</Link>,
       ],
     },
     {

@@ -53,7 +53,6 @@ const LOREM_SHORT = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Se
 
 const COLLECTIONS = [
   { slug: "mallorca", name: "Mallorca collection" },
-  { slug: "organic", name: "Organic collection" },
 ];
 const PRODUCTS: { collection: string; slug: string; name: string; photos: string[] }[] = [
   { collection: "mallorca", slug: "deia", name: "Deià", photos: ["deia.jpg", "deia-2.jpg"] },
@@ -62,10 +61,6 @@ const PRODUCTS: { collection: string; slug: string; name: string; photos: string
   { collection: "mallorca", slug: "pollenca", name: "Pollença", photos: ["pollenca.jpg"] },
   { collection: "mallorca", slug: "alaro", name: "Alaró", photos: ["alaro.jpg", "alaro-2.jpg", "alaro-3.jpg"] },
   { collection: "mallorca", slug: "formentor", name: "Formentor", photos: ["formentor.jpg"] },
-  { collection: "organic", slug: "lorem", name: "Lorem", photos: [] },
-  { collection: "organic", slug: "ipsum", name: "Ipsum", photos: [] },
-  { collection: "organic", slug: "dolor", name: "Dolor", photos: [] },
-  { collection: "organic", slug: "amet", name: "Amet", photos: [] },
 ];
 const FRAGRANCES = [
   { season: "Primavera", name: "Lirios de seda" },

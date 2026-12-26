@@ -32,7 +32,7 @@ export default async function HomePage() {
         {/* Velo negro suave encima de las fotos, para que se lean mejor los textos en blanco. */}
         <div aria-hidden className="absolute inset-0 bg-black/25" />
       </div>
-      <div className="relative px-[var(--margin)] pt-[max(calc(var(--header-h)+var(--margin)),min(var(--page-top),calc(100svh-440px)))]">
+      <div className="relative px-[var(--margin)] pt-[max(calc(var(--header-h)+var(--margin)),min(var(--page-top),calc(100svh-400px)))]">
         <CollectionsMenu tone="light" collections={menu.collections} fragrances={menu.fragrances} />
       </div>
     </section>

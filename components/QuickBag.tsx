@@ -51,13 +51,15 @@ export function QuickBag() {
     setBusy(false);
     setPinned(false);
   }
-  const open = openOn === pathname && !!items?.length;
+  // Abierto también vacío (pulsando «Carrito» sin nada): sale el aviso de carrito vacío.
+  const open = openOn === pathname && items !== null;
 
   // Abierto: la cabecera que queda encima va en negro (app/globals.css).
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-bag-open", open);
+    // Mientras se cierra ya no cuenta como abierto: la X vuelve a ser el «(2)» al momento.
+    document.documentElement.toggleAttribute("data-bag-open", open && !closing);
     return () => document.documentElement.removeAttribute("data-bag-open");
-  }, [open]);
+  }, [open, closing]);
 
   useEffect(() => {
     if (!open || busy || pinned) return;
@@ -68,7 +70,8 @@ export function QuickBag() {
   // Pulsar el carrito de la cabecera lo abre o lo cierra.
   const openRef = useRef(false);
   useEffect(() => {
-    openRef.current = open && !closing;
+    // Abierto o cerrándose: pulsar la X (o «Carrito») lo cierra, nunca lo vuelve a abrir.
+    openRef.current = open;
   });
   useEffect(() => {
     const toggle = () => {
@@ -108,7 +111,11 @@ export function QuickBag() {
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element;
       // Fuera del panel; volver a pulsar «Añadir al carrito» lo deja abierto.
-      if (!panel.current?.contains(t) && !t.closest("[data-add-to-cart], [data-bag-link]")) close();
+      if (
+        !panel.current?.contains(t) &&
+        !t.closest("[data-add-to-cart], [data-bag-link]")
+      )
+        close();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -130,10 +137,17 @@ export function QuickBag() {
         setBusy(false);
         // Abierto al añadir: con el ratón, al salir del panel se cierra (salvo hacia la cabecera, que
         // está encima). Abierto pulsando «Carrito», no.
-        if (!pinned && e.pointerType === "mouse" && !(e.relatedTarget as Element | null)?.closest?.(".site-header")) hide();
+        if (
+          !pinned &&
+          e.pointerType === "mouse" &&
+          !(e.relatedTarget as Element | null)?.closest?.(".site-header")
+        )
+          hide();
       }}
       onFocus={() => setBusy(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setBusy(false)}
+      onBlur={(e) =>
+        !e.currentTarget.contains(e.relatedTarget) && setBusy(false)
+      }
       onAnimationEnd={(e) => {
         if (closing && e.target === e.currentTarget) {
           setOpenOn(null);
@@ -142,21 +156,34 @@ export function QuickBag() {
       }}
       className={`fixed inset-y-0 right-0 z-20 flex w-full flex-col bg-cream pt-[var(--header-h)] lg:bg-cream/95 text-black sm:w-[440px] ${closing ? "animate-slide-out" : "motion-safe:animate-slide-in"}`}
     >
-      {/* En móvil, los productos empiezan a la misma distancia de la cabecera que el menú (48 px). */}
-      <ul className="flex-1 overflow-y-auto overscroll-contain px-[var(--margin)] pt-[48px] lg:pt-[var(--margin)]">
-        {items.map((i) => (
-          <BagLine key={i.slug} item={i} />
-        ))}
-      </ul>
-      <div className="px-[var(--margin)] pb-[calc(var(--margin)*2+env(safe-area-inset-bottom))] lg:pb-[calc(var(--margin)+env(safe-area-inset-bottom))]">
-        <div className="flex justify-between pt-[18px] uppercase">
-          <span>Subtotal</span>
-          <span>{formatPrice(subtotal)}</span>
+      {items.length === 0 ? (
+        // Vacío: el aviso y «Continue shopping» (a todos los productos), centrados.
+        <div className="grid flex-1 place-content-center justify-items-center gap-[24px] px-[var(--margin)] pb-[var(--header-h)] text-center">
+          <p>Your bag is currently empty</p>
+          <Link href="/collection" className="cta">
+            Continue shopping
+          </Link>
         </div>
-        <Link href="/carrito" className="cta mt-[26px] block text-center">
-          Checkout
-        </Link>
-      </div>
+      ) : (
+        <>
+          {/* En móvil, los productos empiezan a la misma distancia de la cabecera que el menú (48 px). */}
+          <ul className="flex-1 overflow-y-auto overscroll-contain px-[var(--margin)] pt-[48px] lg:pt-[var(--margin)]">
+            {items.map((i) => (
+              <BagLine key={i.slug} item={i} />
+            ))}
+          </ul>
+          <div className="px-[var(--margin)] pb-[calc(var(--margin)*2+env(safe-area-inset-bottom))] lg:pb-[calc(var(--margin)+env(safe-area-inset-bottom))]">
+            {/* Mismo espacio bajo la línea que encima: 20 px, el del último producto. */}
+        <div className="flex justify-between pt-[20px] uppercase">
+              <span>Subtotal</span>
+              <span>{formatPrice(subtotal)}</span>
+            </div>
+            <Link href="/carrito" className="cta mt-[26px] block text-center">
+              Checkout
+            </Link>
+          </div>
+        </>
+      )}
     </div>,
     document.body,
   );

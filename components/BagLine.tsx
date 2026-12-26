@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { MAX_QUANTITY, setQuantity, type BagItem } from "@/lib/bag-store";
 import { formatPrice } from "@/lib/format";
@@ -11,13 +10,23 @@ import { productHref } from "@/lib/navigation";
  * en el rápido. `compact`: en escritorio, foto y separación más pequeñas (página del carrito, para que
  * quepan más productos en la pantalla).
  */
+/**
+ * Miniatura de la foto: de Sanity, ya pequeña (3:4, a 3× para pantallas retina) y no la original, que
+ * pesa mucho y tardaba en pintarse (el carrito rápido parpadeaba al abrirse).
+ */
+const thumb = (src: string) =>
+  src.startsWith("https://cdn.sanity.io/") ? `${src}${src.includes("?") ? "&" : "?"}w=240&h=320&fit=crop&auto=format` : src;
+
 export function BagLine({ item, compact = false }: { item: BagItem; compact?: boolean }) {
   const photo = `aspect-[3/4] w-[80px] ${compact ? "lg:w-[60px]" : ""}`;
   return (
-    <li className={`flex gap-[15px] border-b-[0.5px] border-black py-[15px] first:pt-0 ${compact ? "last:pb-[21px] lg:py-[12px] lg:last:pb-[18px]" : ""}`}>
+    <li className={`flex gap-[15px] border-b-[0.5px] border-black py-[20px] first:pt-0 ${compact ? "last:pb-[26px] lg:py-[16px] lg:last:pb-[23px]" : ""}`}>
       <Link href={productHref(item.slug)} className="shrink-0">
         {item.image ? (
-          <Image src={item.image} alt={item.name} width={80} height={107} unoptimized className={`${photo} object-cover`} />
+          // <img> normal, sin carga diferida (la de next/image hacía que la foto apareciera un instante
+          // después de abrir el carrito rápido) y descodificada antes de pintarse.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={thumb(item.image)} alt={item.name} width={80} height={107} decoding="sync" className={`${photo} bg-[#d9d8d3] object-cover`} />
         ) : (
           <div aria-hidden className={`${photo} bg-[#d9d8d3]`} />
         )}

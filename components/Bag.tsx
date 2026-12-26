@@ -221,8 +221,8 @@ export function Bag({ countries }: { countries: string[] }) {
               <BagLine key={i.slug} item={i} compact />
             ))}
           </ul>
-          {/* Misma separación bajo la línea que encima (el hueco del último producto: 21 px, 18 en escritorio; BagLine «compact»), contando el aire de la letra. */}
-          <dl className="mt-[17px] grid gap-[10px] text-body lg:mt-[14px]">
+          {/* Misma separación bajo la línea que encima: el hueco del último producto (26 px, 23 en escritorio; BagLine «compact»). */}
+          <dl className="mt-[26px] grid gap-[10px] text-body lg:mt-[23px]">
             <div className="flex justify-between gap-[15px]">
               <dt>Subtotal</dt>
               <dd>{formatPrice(subtotal)}</dd>
@@ -359,7 +359,7 @@ export function Bag({ countries }: { countries: string[] }) {
               {error}
             </p>
           )}
-          <div className="mt-[30px] flex lg:justify-end">
+          <div className="mt-[30px]">
             <button type="submit" form="bag-form" disabled={sending} className="cta disabled:opacity-40">
               {sending ? "Sending…" : "Inquiry"}
             </button>

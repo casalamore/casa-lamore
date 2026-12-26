@@ -13,7 +13,7 @@ export function ProductCard({ product, number }: { product: Product; number: str
   return (
     <li className="flex flex-col gap-[20px] lg:shrink-0 lg:flex-row-reverse lg:gap-0">
       <Link href={href} prefetch tabIndex={-1} aria-hidden className="block w-full lg:w-[var(--photo-w)] lg:shrink-0">
-        <Picture photo={product.image} className="aspect-[3/4] w-full" />
+        <Picture photo={product.image} fade className="aspect-[3/4] w-full" />
       </Link>
       <div className="flex flex-col justify-between text-body lg:w-[16.7vw] lg:pb-[22px] lg:pt-[4px]">
         <p className="hidden lg:block">( {number} )</p>

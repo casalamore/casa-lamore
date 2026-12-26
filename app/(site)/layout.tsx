@@ -3,7 +3,6 @@ import { fontVariables } from "@/app/fonts";
 import { DraftTools } from "@/components/DraftTools";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
-import { PageFade } from "@/components/PageFade";
 import { getHome, getMenuData } from "@/lib/content";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/seo";
 import "../globals.css";
@@ -55,7 +54,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         />
         <Header />
         <main>
-          <PageFade>{children}</PageFade>
+          <div className="flex flex-1 flex-col">{children}</div>
         </main>
         <Footer contact={contact} />
         <DraftTools />
