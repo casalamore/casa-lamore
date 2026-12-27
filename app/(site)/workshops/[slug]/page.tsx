@@ -33,9 +33,9 @@ export default async function WorkshopPage({ params }: PageProps<"/workshops/[sl
   const b = w.booking;
   return (
     <article className="mx-auto grid w-full grid-cols-[minmax(0,1fr)] justify-items-center gap-[50px] px-[var(--margin)] pb-[100px] pt-[var(--page-top-wide)] text-center lg:w-[calc(40vw+var(--margin)*2)] lg:gap-[70px] lg:pb-[140px]">
-      <Picture photo={w.cover} preload className="aspect-[4/5] w-full" />
+      <Picture photo={w.cover} preload className="aspect-[4/5] w-full max-w-[900px]" />
       <header>
-        <h1 className="text-display-sm lg:text-display">{w.title}</h1>
+        <h1 className="text-menu-sm lg:text-menu">{w.title}</h1>
         {w.dateLabel && <p className="mt-[12px] font-sans text-caption text-muted">{w.dateLabel}</p>}
       </header>
       <WorkshopContent value={w.content} />

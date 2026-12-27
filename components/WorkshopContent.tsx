@@ -4,19 +4,19 @@ import { Slider } from "@/components/Slider";
 import type { WorkshopBlock } from "@/lib/content";
 
 /**
- * El contenido de un workshop (texto enriquecido del Studio), centrado: párrafos, texto pequeño,
- * subtítulos, listas y enlaces. Más pequeñas que la foto principal: una foto sola, a 2/3 del ancho de
- * la columna y sin recortar; varias
+ * El contenido de un workshop (texto enriquecido del Studio), centrado: párrafos, listas y enlaces. Más pequeñas que la foto principal (del ancho del formulario de reserva): una
+ * foto sola, sin recortar; varias
  * seguidas, de dos en dos, una al lado de la otra (si sobra una, al final a todo el ancho). La
- * galería (también a 2/3), como la de la ficha de producto: se pasan con el dedo o pulsando, con «1 / 4».
+ * galería (del mismo ancho), como la de la ficha de producto: se pasan con el dedo o pulsando, con «1 / 4».
  */
 const components: PortableTextComponents = {
   block: {
-    normal: ({ children }) => <p className="max-w-[460px] whitespace-pre-line text-body">{children}</p>,
-    small: ({ children }) => <p className="max-w-[400px] whitespace-pre-line font-sans text-caption">{children}</p>,
-    h2: ({ children }) => <h2 className="text-body">{children}</h2>,
+    // Todo como texto normal (los «Pequeño» y «Subtítulo» de antes, también).
+    normal: ({ children }) => <p className="w-full max-w-[900px] whitespace-pre-line text-body">{children}</p>,
+    small: ({ children }) => <p className="w-full max-w-[900px] whitespace-pre-line text-body">{children}</p>,
+    h2: ({ children }) => <p className="w-full max-w-[900px] whitespace-pre-line text-body">{children}</p>,
   },
-  list: { bullet: ({ children }) => <ul className="grid max-w-[460px] gap-[6px] text-body">{children}</ul> },
+  list: { bullet: ({ children }) => <ul className="grid w-full max-w-[900px] gap-[6px] text-body">{children}</ul> },
   listItem: { bullet: ({ children }) => <li>{children}</li> },
   marks: {
     link: ({ value, children }) => {
@@ -32,10 +32,10 @@ const components: PortableTextComponents = {
   types: {
     photos: ({ value }: { value: Extract<WorkshopBlock, { _type: "photos" }> }) => {
       const { photos } = value;
-      if (photos.length === 1) return <Picture photo={photos[0]} className="h-auto w-2/3 my-[31px] first:mt-0 last:mb-0 lg:my-[51px]" />;
+      if (photos.length === 1) return <Picture photo={photos[0]} className="h-auto w-full max-w-[460px] my-[31px] first:mt-0 last:mb-0 lg:my-[51px]" />;
       const lone = photos.length % 2 === 1;
       return (
-        <div className="grid w-full grid-cols-2 gap-[var(--margin)] my-[31px] first:mt-0 last:mb-0 lg:my-[51px]">
+        <div className="grid w-full max-w-[460px] grid-cols-2 gap-[var(--margin)] my-[31px] first:mt-0 last:mb-0 lg:my-[51px]">
           {photos.map((p, i) =>
             lone && i === photos.length - 1 ? (
               <Picture key={i} photo={p} className="col-span-2 h-auto w-full" />
@@ -47,7 +47,7 @@ const components: PortableTextComponents = {
       );
     },
     gallery: ({ value }: { value: Extract<WorkshopBlock, { _type: "gallery" }> }) => (
-      <Slider className="aspect-[4/5] w-2/3 my-[31px] first:mt-0 last:mb-0 lg:my-[51px]">
+      <Slider className="aspect-[4/5] w-full max-w-[460px] my-[31px] first:mt-0 last:mb-0 lg:my-[51px]">
         {value.photos.map((p, i) => (
           <Picture key={i} photo={p} className="h-full w-full" />
         ))}

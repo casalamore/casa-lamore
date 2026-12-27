@@ -111,11 +111,8 @@ export const workshop = defineType({
       of: [
         defineArrayMember({
           type: "block",
-          styles: [
-            { title: "Normal", value: "normal" },
-            { title: "Pequeño", value: "small" },
-            { title: "Subtítulo", value: "h2" },
-          ],
+          // Un solo estilo: el Studio no muestra el desplegable.
+          styles: [{ title: "Normal", value: "normal" }],
           lists: [{ title: "Lista", value: "bullet" }],
           marks: {
             decorators: [
