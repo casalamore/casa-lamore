@@ -131,6 +131,17 @@ async function main() {
       title: w.title,
       slug: slug(w.slug),
       date: w.date,
+      // Reserva de ejemplo (como el Google Form de Aina): se cambia todo en el Studio → «Reservas».
+      bookingOpen: true,
+      time: "09:30",
+      place: "Maldita Barra",
+      address: "Carrer del Rosselló, 242, Barcelona",
+      price: 25,
+      payments: ["bizum", "cash"],
+      questions: [
+        { _key: "dieta", _type: "bookingQuestion", label: "Dietary restrictions", kind: "single", options: ["None", "Vegetarian", "Vegan", "Gluten free"], other: true, required: true },
+        { _key: "esterilla", _type: "bookingQuestion", label: "Do you have a yoga mat?", kind: "single", options: ["Yes", "No"], other: false, required: false },
+      ],
       content: [
         block("intro", "normal", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."),
         block("cuerpo", "small", "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."),

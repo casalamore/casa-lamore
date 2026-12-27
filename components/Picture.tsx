@@ -40,6 +40,10 @@ export function Picture({
       height={photo.height}
       unoptimized
       preload={preload}
+      // Las fotos importantes (preload: las de arriba del todo) se descodifican antes de pintar la
+      // página: con «async» (lo normal de next/image) la página salía un instante sin ellas, con el
+      // fondo liso, aunque ya estuvieran descargadas.
+      decoding={preload ? "sync" : undefined}
       onLoad={() => setLoaded(true)}
       style={{ objectPosition: photo.focal }}
       className={`object-cover ${fade ? `transition-opacity duration-500 ease-out motion-reduce:transition-none ${loaded ? "opacity-100" : "opacity-0"}` : ""} ${className}`}

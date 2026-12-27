@@ -8,16 +8,8 @@ import { countryName } from "@/lib/countries";
 import { formatPrice } from "@/lib/format";
 import { validZip } from "@/lib/postcodes";
 import { SPAIN_PROVINCE_NAMES, spanishProvinceOf } from "@/lib/regions";
+import { newKey } from "@/lib/request-key";
 
-/** Identificador único de la solicitud (crypto.randomUUID no existe fuera de https ni localhost). */
-function newKey() {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
 
 /** Título de la página: solo para lectores de pantalla (a la vista no lleva título). */
 const title = "sr-only";

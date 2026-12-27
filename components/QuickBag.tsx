@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BagLine } from "@/components/BagLine";
+import { BagLine, thumb } from "@/components/BagLine";
 import { QUICK_BAG_EVENT, QUICK_BAG_TOGGLE, useBag } from "@/lib/bag-store";
 import { formatPrice } from "@/lib/format";
 import { reducedMotion } from "@/lib/motion";
@@ -53,6 +53,19 @@ export function QuickBag() {
   }
   // Abierto también vacío (pulsando «Carrito» sin nada): sale el aviso de carrito vacío.
   const open = openOn === pathname && items !== null;
+
+  // Las miniaturas, descargadas y descodificadas de antemano (en cuanto hay productos), para que al
+  // abrir el carrito aparezcan ya pintadas y no parpadeen.
+  const warmed = useRef(new Map<string, HTMLImageElement>());
+  useEffect(() => {
+    for (const i of items ?? []) {
+      if (!i.image || warmed.current.has(i.image)) continue;
+      const img = new Image();
+      img.src = thumb(i.image);
+      img.decode?.().catch(() => {});
+      warmed.current.set(i.image, img);
+    }
+  }, [items]);
 
   // Abierto: la cabecera que queda encima va en negro (app/globals.css).
   useEffect(() => {

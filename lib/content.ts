@@ -58,6 +58,24 @@ export type Workshop = {
   content: WorkshopBlock[];
   /** El texto del contenido, sin formato (para la descripción de Google). */
   text: string;
+  booking: WorkshopBooking;
+};
+/** Formas de pago de una reserva de workshop. */
+export type BookingPayment = "bizum" | "cash" | "paypal";
+export const BOOKING_PAYMENTS: BookingPayment[] = ["bizum", "cash", "paypal"];
+/** Pregunta propia del formulario de reserva (además de nombre, email y teléfono). */
+export type BookingQuestion = { key: string; label: string; kind: "short" | "long" | "single" | "multi"; options: string[]; other: boolean; required: boolean };
+/** Reserva de un workshop («Book a place»): datos del Studio. */
+export type WorkshopBooking = {
+  open: boolean;
+  /** «09:30». */
+  time: string;
+  place: string;
+  address: string;
+  priceCents: number;
+  /** Si no hay ninguna, el formulario no pregunta cómo se paga. */
+  payments: BookingPayment[];
+  questions: BookingQuestion[];
 };
 export type Contact = { email: string; instagram: string; place: string };
 export type Settings = Contact;
@@ -65,7 +83,7 @@ export type Settings = Contact;
 /** «01», «02»…: el número de un producto en su colección o de una fragancia. */
 export const twoDigits = (index: number) => String(index + 1).padStart(2, "0");
 
-const IMAGE = `{ _key, crop, hotspot, asset->{ _id, url, metadata { dimensions { width, height } } } }`;
+const IMAGE = `{ _key, crop, hotspot, asset->{ _id, url, metadata { dimensions { width, height }, lqip } } }`;
 
 type Raw = {
   collections: { name: string; slug: string }[];
@@ -90,6 +108,13 @@ type Raw = {
     cover: SanityImage | null;
     text: string | null;
     content: ({ _type: string; _key: string; photos?: SanityImage[] | null } & SanityImage & Record<string, unknown>)[] | null;
+    bookingOpen: boolean | null;
+    time: string | null;
+    place: string | null;
+    address: string | null;
+    price: number | null;
+    payments: string[] | null;
+    questions: { _key: string; label: string | null; kind: string | null; options: string[] | null; other: boolean | null; required: boolean | null }[] | null;
   }[];
   home: { photos: SanityImage[] | null } | null;
   about: { letter: string | null; tagline: string | null } | null;
@@ -115,7 +140,8 @@ async function getRaw(): Promise<Raw> {
     "fragrances": *[_type == "fragrance"] | order(orderRank) { _id, season, name, "photo": photo${IMAGE} },
     "workshops": *[_type == "workshop" && defined(slug.current)] | order(date desc) {
       title, "slug": slug.current, date, "cover": cover${IMAGE}, "text": pt::text(content),
-      content[] { ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _key, _type, "photos": photos[]${IMAGE} } }
+      content[] { ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _key, _type, "photos": photos[]${IMAGE} } },
+      bookingOpen, time, place, address, price, payments, questions[] { _key, label, kind, options, other, required }
     },
     "home": *[_id == "home"][0] { "photos": photos[]${IMAGE} },
     "about": *[_id == "about"][0] { letter, tagline },
@@ -189,6 +215,23 @@ async function getSite() {
     date: w.date ?? "",
     dateLabel: monthYear(w.date),
     cover: toPhoto(w.cover, w.title),
+    booking: {
+      open: w.bookingOpen !== false,
+      time: w.time?.trim() ?? "",
+      place: w.place?.trim() ?? "",
+      address: w.address?.trim() ?? "",
+      priceCents: Math.round((w.price ?? 0) * 100),
+      payments: (w.payments ?? []).filter((p): p is BookingPayment => BOOKING_PAYMENTS.includes(p as BookingPayment)),
+      questions: (w.questions ?? [])
+        .filter((q) => q.label?.trim())
+        .map((q) => {
+          const kind = (["short", "long", "single", "multi"].includes(q.kind ?? "") ? q.kind : "short") as BookingQuestion["kind"];
+          const options = (q.options ?? []).map((o) => o.trim()).filter(Boolean);
+          return { key: q._key, label: q.label!.trim(), kind, options, other: !!q.other, required: !!q.required };
+        })
+        // Una pregunta de opciones sin opciones (ni «Otra») no se puede contestar: fuera.
+        .filter((q) => (q.kind !== "single" && q.kind !== "multi") || q.options.length || q.other),
+    },
     content: (w.content ?? []).reduce<WorkshopBlock[]>((out, b) => {
       if (b._type === "image") {
         const photo = toPhoto(b, w.title);
@@ -200,6 +243,10 @@ async function getSite() {
       } else if (b._type === "gallery") {
         const photos = toPhotos(b.photos, w.title);
         if (photos.length) out.push({ _type: "gallery", _key: b._key, photos });
+      } else if (b._type === "block") {
+        // Párrafos vacíos (un Intro de más en el Studio): fuera, para que no dejen un hueco doble.
+        const children = (b.children as { text?: string }[] | undefined) ?? [];
+        if (children.some((c) => c.text?.trim())) out.push(b as WorkshopBlock);
       } else out.push(b as WorkshopBlock);
       return out;
     }, []),

@@ -14,7 +14,7 @@ import { productHref } from "@/lib/navigation";
  * Miniatura de la foto: de Sanity, ya pequeña (3:4, a 3× para pantallas retina) y no la original, que
  * pesa mucho y tardaba en pintarse (el carrito rápido parpadeaba al abrirse).
  */
-const thumb = (src: string) =>
+export const thumb = (src: string) =>
   src.startsWith("https://cdn.sanity.io/") ? `${src}${src.includes("?") ? "&" : "?"}w=240&h=320&fit=crop&auto=format` : src;
 
 export function BagLine({ item, compact = false }: { item: BagItem; compact?: boolean }) {

@@ -9,7 +9,7 @@ export type SanityImage = {
   alt?: string | null;
   crop?: { top: number; bottom: number; left: number; right: number } | null;
   hotspot?: { x: number; y: number } | null;
-  asset?: { _id: string; url: string; metadata?: { dimensions?: { width: number; height: number } } } | null;
+  asset?: { _id: string; url: string; metadata?: { dimensions?: { width: number; height: number }; lqip?: string | null } } | null;
 };
 
 /** Foto lista para la web (next/image). */
@@ -20,6 +20,8 @@ export type Photo = {
   height: number;
   /** Centro de interés del Studio, para encuadrar la foto en cada hueco (CSS object-position). */
   focal: string;
+  /** Versión diminuta y borrosa (la da Sanity): se ve de fondo mientras llega la foto. */
+  lqip?: string;
 };
 
 /**
@@ -43,7 +45,17 @@ export function toPhoto(img: SanityImage | null | undefined, fallbackAlt = ""): 
     width: Math.round(dims.width * cropW),
     height: Math.round(dims.height * cropH),
     focal: `${x}% ${y}%`,
+    lqip: img.asset.metadata?.lqip ?? undefined,
   };
+}
+
+/**
+ * La misma foto, pedida a Sanity a un ancho concreto y en el formato más ligero que acepte el
+ * navegador (WebP/AVIF), con calidad alta: pesa mucho menos que la original y se pinta enseguida.
+ */
+export function sized(photo: Photo | null, width: number): Photo | null {
+  if (!photo || !photo.src.startsWith("https://cdn.sanity.io/")) return photo;
+  return { ...photo, src: `${photo.src}${photo.src.includes("?") ? "&" : "?"}w=${width}&q=90&auto=format` };
 }
 
 /** Varias fotos (las que no tienen archivo se quitan). */

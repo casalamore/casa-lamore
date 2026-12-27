@@ -75,6 +75,25 @@
   padding-bottom: 0.5px;
 }
 
+/* Entrada de la Home (components/HomeIntro.tsx): cada letra del lema aparece fundiéndose. */
+.intro-letter {
+  opacity: 0;
+  animation-name: intro-letter;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+@keyframes intro-letter {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-letter {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 @utility eyebrow {
   font-family: var(--font-sans);
   font-size: var(--text-caption);
@@ -126,13 +145,11 @@
     --page-top-wide: calc(var(--header-h) + 120px);
   }
 }
-/* Con ratón o trackpad, sin el «rebote» del navegador al pasarse del principio o del final de la
-   página: el scroll se para en seco. En móvil y tableta, el rebote y la inercia normales. */
-@media (hover: hover) and (pointer: fine) {
-  html.site,
-  html.site body {
-    overscroll-behavior-y: none;
-  }
+/* Rebote e inercia normales del navegador en toda la web, menos en las páginas de productos en fila
+   (colecciones): ahí el scroll vertical se para en seco. */
+html.site:has([data-product-row]),
+html.site:has([data-product-row]) body {
+  overscroll-behavior-y: none;
 }
 html.site body {
   display: flex;

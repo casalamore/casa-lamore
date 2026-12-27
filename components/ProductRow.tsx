@@ -6,9 +6,8 @@ import { twoDigits, type Product } from "@/lib/content";
  * Página de productos (todos o los de una colección). Escritorio: los productos en una fila que se
  * mueve en horizontal al hacer scroll (components/HorizontalScroll.tsx), abajo, con el margen general
  * (--margin) a los lados. Debajo, tanto aire como alto tiene la cabecera (--row-pb); ahí va la
- * barra que indica cuánto queda. Arriba a la izquierda, quieto, el título, a la misma altura que «Collections» en la
- * Home y en el desplegable (--page-top). Diseño a 1512: 218 px entre productos; la foto mide
- * el 23,1 % del ancho, sin pasar del alto disponible (siempre por debajo del título).
+ * barra que indica cuánto queda. Centrado justo debajo del logo, fijo como la cabecera, el nombre de la colección. Diseño a 1512: 218 px entre productos; la foto mide el 23,1 % del ancho, sin pasar del
+ * alto disponible (el nombre de encima nunca llega a la cabecera).
  * Móvil y tableta (MOBILE): «row», los productos en una fila que se desliza en horizontal con el dedo,
  * o «list», uno debajo de otro (en tableta, de dos en dos), como
  * estaba antes. Para volver a la lista basta con cambiar MOBILE.
@@ -33,16 +32,18 @@ const ROW = {
 export function ProductRow({ title, items }: { title: string; items: Product[] }) {
   const layout = MOBILE === "row" ? ROW : LIST;
   return (
-    <section className="flex flex-1 flex-col [--row-pb:var(--header-h)] [--photo-w:min(23.1vw,calc((100svh-var(--row-pb)-var(--page-top)-45px)*0.75))]">
+    <section data-product-row className="flex flex-1 flex-col [--row-pb:var(--header-h)] [--photo-w:min(23.1vw,calc((100svh-var(--row-pb)-var(--page-top)-45px)*0.75))]">
+      <h1 className="sr-only">{title}</h1>
       <HorizontalScroll
         fixed={
-          <h1 className="eyebrow absolute left-[var(--margin)] top-[var(--page-top)] z-10 text-muted">
+          // El nombre de la colección, fijo como la cabecera y centrado justo debajo del logo (el logo va
+          // centrado en la cabecera: desde su mitad, medio logo y unos 10 px más).
+          <p aria-hidden className="eyebrow fixed left-1/2 top-[calc(var(--header-h)/2+22px)] z-10 -translate-x-1/2 whitespace-nowrap text-muted">
             {title}
-          </h1>
+          </p>
         }
-        // Móvil y tableta: la fila abajo de la pantalla, con el alto de la cabecera de aire (65 px) (el título va encima, aparte;
-        // el relleno de arriba evita que la fila lo toque en pantallas bajas).
-        className="flex min-h-svh flex-col justify-end px-[var(--margin)] pb-[var(--header-h)] pt-[calc(var(--page-top)+28px)] lg:h-full lg:min-h-0 lg:w-max lg:flex-row lg:items-end lg:justify-start lg:pb-[var(--row-pb)] lg:pt-0"
+        // Móvil y tableta: la fila abajo de la pantalla, con el alto de la cabecera de aire (65 px).
+        className="flex min-h-svh flex-col justify-end px-[var(--margin)] pb-[var(--header-h)] pt-[var(--page-top)] lg:h-full lg:min-h-0 lg:w-max lg:flex-row lg:items-end lg:justify-start lg:pb-[var(--row-pb)] lg:pt-0"
       >
         <ul className={layout.ul}>
           {items.map((p, i) => (
