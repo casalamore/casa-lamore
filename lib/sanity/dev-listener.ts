@@ -5,7 +5,7 @@ import { sanity } from "@/lib/sanity/client";
  * Solo en local (instrumentation.ts): cuando se publica algo en el Studio, manda a /api/revalidate
  * el mismo aviso firmado que el webhook de Sanity en la web publicada. Como en Cousas.
  */
-const TYPES = ["product", "collection", "fragrance", "workshop", "homePage", "aboutPage", "settings"];
+const TYPES = ["product", "collection", "fragrance", "workshop", "homePage", "aboutPage", "settings", "shipping"];
 const g = globalThis as { __casaLamoreStudioListener?: boolean };
 
 export function listenToStudio() {

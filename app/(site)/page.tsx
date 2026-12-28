@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * Home: las dos fotos a pantalla completa: en escritorio una al lado de la otra (medio ancho cada
  * una) y en móvil y tableta una encima de la otra (media altura cada una). Encima,
  * en blanco, «Collections» con las colecciones y «The fragrances» (components/CollectionsMenu.tsx),
- * a --page-top (la separación común bajo la cabecera), con las fotos un 25 % más oscuras (brightness-75, igual que un velo negro al 25 %) para que se lea bien el blanco; va en la propia foto, así mientras carga no oscurece el crema.
+ * a --page-top (la separación común bajo la cabecera), con las fotos un 40 % más oscuras (brightness-[0.6], igual que un velo negro al 40 %) para que se lea bien el blanco; va en la propia foto, así mientras carga no oscurece el crema.
  * Ocupa justo una pantalla, sin scroll; las fotos la cubren entera, centradas. En pantallas bajas el
  * menú sube (menos que --page-top) para que quepa. Sin fundido: las dos se piden de las primeras y ya optimizadas (sized), para que salgan con la página. En la cabecera no sale «Explore the
  * collection» (components/ExploreMenu.tsx): el menú ya está aquí. Al entrar, primero el lema del
@@ -32,7 +32,7 @@ export default async function HomePage() {
       <h1 className="sr-only">Casa Lamore</h1>
       <div className="absolute inset-0 grid grid-rows-2 lg:grid-cols-2 lg:grid-rows-1">
         {photos.map((p, i) => (
-          <Picture key={p?.src ?? i} photo={p} alt="" preload className="h-full w-full brightness-75" />
+          <Picture key={p?.src ?? i} photo={p} alt="" preload className="h-full w-full brightness-[0.6]" />
         ))}
       </div>
       <HomeIntro lines={about.tagline}>

@@ -1,5 +1,6 @@
 import { COUNTRIES } from "@/lib/countries";
-import { bagUnits, cleanDestination, getShippingQuote, packlinkEnabled, PacklinkError } from "@/lib/shipping";
+import { getShippingSettings } from "@/lib/content";
+import { bagPackage, cleanDestination, getShippingQuote, packlinkEnabled, PacklinkError } from "@/lib/shipping";
 
 /**
  * Precio del envío del carrito para un país y código postal (Packlink PRO).
@@ -25,13 +26,16 @@ export async function POST(request: Request) {
   const country = typeof body.country === "string" ? body.country.toUpperCase() : "";
   const dest = COUNTRIES.includes(country) && typeof body.zip === "string" ? cleanDestination(country, body.zip) : null;
   if (!dest) return Response.json({ message: "Please check the postal code." }, { status: 400 });
-  const units = await bagUnits(body.items);
-  if (!units) return Response.json({ message: "Your bag is empty." }, { status: 400 });
+  const pkg = await bagPackage(body.items);
+  if (!pkg) return Response.json({ message: "Your bag is empty." }, { status: 400 });
   const unavailable = () => Response.json({ message: "Shipping could not be calculated." }, { status: 503 });
   if (!packlinkEnabled()) return unavailable();
   try {
-    const quote = await getShippingQuote(dest.country, dest.zip, units);
-    return Response.json(quote ? { quote: { priceCents: quote.priceCents, transitDays: quote.transitDays } } : { none: true });
+    const quote = await getShippingQuote(dest.country, dest.zip, pkg);
+    if (!quote) return Response.json({ none: true });
+    // Días hasta que llega: los que Aina tarda en prepararlo (Envío y entrega) más los de la mensajería.
+    const { prepDays } = await getShippingSettings();
+    return Response.json({ quote: { priceCents: quote.priceCents, transitDays: quote.transitDays ? quote.transitDays + prepDays : null } });
   } catch (e) {
     // Packlink rechaza el destino (4xx, salvo clave o demasiadas consultas): el código no existe.
     if (e instanceof PacklinkError && e.status >= 400 && e.status < 500 && ![401, 403, 429].includes(e.status)) {

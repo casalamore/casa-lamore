@@ -9,15 +9,18 @@ type Confirm = { title: string; message?: React.ReactNode; label?: string; dange
 
 /**
  * Botón de un formulario del panel: se desactiva mientras se envía y, si se indica `confirm`,
- * antes pide confirmación en una ventana del panel (ConfirmDialog).
+ * antes pide confirmación en una ventana del panel (ConfirmDialog). `done`: el paso ya está hecho
+ * (su correo ya salió): el botón sale en gris, sin poder pulsarse, con ese texto.
  */
 export function SubmitButton({
   children,
   confirm,
   className = ui.btnPrimary,
   formAction,
+  done,
 }: {
   children: React.ReactNode;
+  done?: string;
   confirm?: Confirm;
   className?: string;
   /** Acción propia del botón (cuando un formulario tiene dos botones con acciones distintas). */
@@ -28,6 +31,14 @@ export function SubmitButton({
   // Con confirmación, el botón visible solo abre la ventana; al confirmar, el formulario se envía
   // con este botón oculto (así se usa su `formAction`, si tiene).
   const submitter = useRef<HTMLButtonElement>(null);
+
+  if (done) {
+    return (
+      <button type="button" disabled className={ui.btnDone}>
+        {done}
+      </button>
+    );
+  }
 
   if (!confirm) {
     return (

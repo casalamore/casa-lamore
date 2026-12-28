@@ -10,7 +10,7 @@ import { getProducts } from "@/lib/content";
  * Alta en sanity.io/manage → el proyecto → API → Webhooks → «Create webhook»:
  *   - URL: https://<dominio>/api/revalidate
  *   - Dataset: production · Trigger on: Create, Update, Delete
- *   - Filter: _type in ["product", "collection", "fragrance", "workshop", "homePage", "aboutPage", "settings"]
+ *   - Filter: _type in ["product", "collection", "fragrance", "workshop", "homePage", "aboutPage", "settings", "shipping"]
  *   - HTTP method: POST · Secret: el mismo valor que SANITY_WEBHOOK_SECRET.
  */
 export async function POST(request: Request) {

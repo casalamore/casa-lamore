@@ -3,7 +3,7 @@ import { sendCustomerInquiry, sendShopInquiry } from "@/lib/emails/inquiry";
 import { createInquiry, updateInquiry, type InquiryItem, type NewInquiry } from "@/lib/inquiries";
 import { findSellable } from "@/lib/content";
 import { spanishProvinceOf } from "@/lib/regions";
-import { cleanDestination, getShippingQuote, packlinkEnabled } from "@/lib/shipping";
+import { bagPackage, cleanDestination, getShippingQuote, packlinkEnabled } from "@/lib/shipping";
 
 /**
  * «Inquiry» del carrito: comprueba los datos, vuelve a leer los precios (no se fía de los del
@@ -61,6 +61,7 @@ export async function POST(request: Request) {
     message: text(body.message, 2000),
     items: [],
     shippingCents: null,
+    packlinkService: "",
   };
   if (!UUID.test(data.requestKey)) return fail(400, "Please reload the page and try again.");
   const dest = COUNTRIES.includes(data.country) ? cleanDestination(data.country, data.postalCode) : null;
@@ -100,8 +101,10 @@ export async function POST(request: Request) {
   // Envío: el mismo cálculo que en el carrito. Si Packlink falla, la solicitud sigue y el envío se confirma por correo.
   if (packlinkEnabled()) {
     try {
-      const quote = await getShippingQuote(data.country, data.postalCode, data.items.reduce((n, i) => n + i.quantity, 0));
+      const pkg = await bagPackage(data.items.map((i) => ({ slug: i.productId, quantity: i.quantity })));
+      const quote = pkg ? await getShippingQuote(data.country, data.postalCode, pkg) : null;
       data.shippingCents = quote?.priceCents ?? null;
+      data.packlinkService = quote?.serviceId ?? "";
     } catch (e) {
       console.error("[inquiry] Packlink no ha dado precio:", e);
     }

@@ -21,7 +21,7 @@ export const siteUrl = () => {
 };
 
 /** Texto plano recortado a `max` caracteres (sin cortar palabras), para la descripción. */
-export function clip(text: string | null | undefined, max = 160): string {
+function clip(text: string | null | undefined, max = 160): string {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
   return `${t.slice(0, t.lastIndexOf(" ", max - 1)).replace(/[,.;:\s]+$/, "")}…`;

@@ -16,7 +16,7 @@ type Sent = NewInquiry & { number: number | null; subtotalCents: number };
  * Foto del producto con dirección pública: los programas de correo la descargan de internet, así
  * que desde el ordenador (localhost) no se ve. Las fotos de Sanity (cdn.sanity.io) ya lo son.
  */
-export function publicImage(src: string | undefined) {
+function publicImage(src: string | undefined) {
   if (!src) return null;
   if (/^https:\/\//.test(src)) return src;
   const site = process.env.SITE_URL?.replace(/\/+$/, "");

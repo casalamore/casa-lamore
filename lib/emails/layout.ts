@@ -76,13 +76,6 @@ export function textLink(href: string, label: string) {
 /** Título de un bloque centrado. */
 export const centeredHeading = (text: string) => serif(escapeHtml(text).toUpperCase(), 14, "padding:0 0 14px;text-align:center;");
 
-/** Botón negro con el texto blanco. */
-export function button(href: string, label: string) {
-  return `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:28px auto 0;"><tr><td style="background:${TEXT};">
-  <a href="${escapeHtml(href)}" style="display:inline-block;padding:11px 18px;font-family:${SANS};font-size:12px;line-height:18px;color:#ffffff !important;text-decoration:none;letter-spacing:1px;">${escapeHtml(label).toUpperCase()}</a>
-</td></tr></table>`;
-}
-
 /** Dos columnas (en el móvil, una debajo de otra): p. ej. dirección y contacto. */
 export function columns(cols: { title: string; lines: string[] }[]) {
   const td = (c: { title: string; lines: string[] }) =>

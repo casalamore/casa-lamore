@@ -14,7 +14,7 @@ import { schema } from "./sanity/schemaTypes";
 import { resolve } from "./sanity/presentation";
 import { SINGLETONS, structure } from "./sanity/structure";
 
-const SINGLETON_TYPES = new Set([...SINGLETONS.map((s) => s.type), "settings"]);
+const SINGLETON_TYPES = new Set([...SINGLETONS.map((s) => s.type), "settings", "shipping"]);
 
 export default defineConfig({
   name: "casa-lamore",

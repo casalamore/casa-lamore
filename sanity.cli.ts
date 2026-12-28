@@ -4,7 +4,7 @@
 **/
 import { defineCliConfig } from 'sanity/cli'
 
-// La CLI de Sanity (p. ej. scripts/importar-contenido.ts) no lee .env.local por sí sola.
+// La CLI de Sanity (p. ej. «npx sanity schema validate») no lee .env.local por sí sola.
 try {
   process.loadEnvFile('.env.local')
 } catch {}

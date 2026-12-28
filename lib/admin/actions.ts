@@ -3,15 +3,15 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { sendCustomerEmail } from "@/lib/emails/status";
+import { createPacklinkDraft } from "@/lib/shipping";
 import {
+  deleteInquiryById,
   getInquiry,
   PAYMENT_METHODS,
-  STATUSES,
   updateInquiry,
   type CustomerEmail,
   type Inquiry,
   type InquiryPatch,
-  type InquiryStatus,
   type PaymentMethod,
 } from "@/lib/inquiries";
 import { setFlash } from "./flash";
@@ -143,13 +143,27 @@ export async function markShipped(id: string, form: FormData) {
   await updateAndEmail(i, patch, "shipped", field(form, "message", 2000), "Marcada como enviada.");
 }
 
-/** Cambiar el estado a mano, sin correos (para corregir o cancelar). */
-export async function changeStatus(id: string, form: FormData) {
+/** «Crear envío en Packlink»: el borrador del envío en Packlink PRO (una vez por solicitud). */
+export async function createPacklinkShipment(id: string) {
   const i = await load(id);
-  const status = field(form, "status", 30) as InquiryStatus;
-  if (!STATUSES.includes(status)) await back(i, "Estado no válido.", true);
-  await updateInquiry(i.id, { status });
-  await back(i, "Estado cambiado.");
+  if (i.packlinkRef) await back(i, "Esta solicitud ya tiene su envío en Packlink.", true);
+  let ref = "";
+  try {
+    ref = await createPacklinkDraft(i);
+  } catch (e) {
+    console.error("[admin] Packlink:", e);
+    await back(i, `No se ha podido crear el envío en Packlink: ${e instanceof Error ? e.message : "inténtalo otra vez."}`, true);
+  }
+  await updateInquiry(i.id, { packlink_ref: ref });
+  await back(i, `Envío creado en Packlink (${ref}). Complétalo allí: transportista, pago y etiqueta.`);
+}
+
+/** «Borrar solicitud»: la quita del panel para siempre y vuelve a la lista. */
+export async function deleteInquiry(id: string) {
+  const i = await load(id);
+  await deleteInquiryById(i.id);
+  await setFlash(`Solicitud nº ${i.number} borrada.`);
+  redirect("/admin");
 }
 
 /** Notas privadas (no las ve el cliente). */

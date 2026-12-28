@@ -40,7 +40,8 @@ export const product = defineType({
     }),
     defineField({ name: "price", title: "Precio (€)", type: "number", fieldset: "info", validation: (r) => r.required().min(0) }),
     defineField({ name: "scent", title: "Aroma", type: "string", fieldset: "info" }),
-    defineField({ name: "weight", title: "Peso de la vela (g)", type: "number", fieldset: "info", validation: (r) => r.min(0) }),
+    // También para el envío (con la caja de «Envío y entrega»), como el peso de un producto en Shopify.
+    defineField({ name: "weight", title: "Peso de la vela (g)", type: "number", fieldset: "info", validation: (r) => r.required().positive() }),
     defineField({
       name: "details",
       title: "Apartados desplegables",

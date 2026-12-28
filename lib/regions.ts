@@ -2,7 +2,7 @@
  * Provincias de España, por los dos primeros números del código postal (01 Álava… 52 Melilla).
  * En el carrito, al escribir el código postal se elige sola la provincia, como en un checkout.
  */
-export const SPAIN_PROVINCES: Record<string, string> = {
+const SPAIN_PROVINCES: Record<string, string> = {
   "01": "Álava", "02": "Albacete", "03": "Alicante", "04": "Almería", "05": "Ávila", "06": "Badajoz",
   "07": "Illes Balears", "08": "Barcelona", "09": "Burgos", "10": "Cáceres", "11": "Cádiz", "12": "Castellón",
   "13": "Ciudad Real", "14": "Córdoba", "15": "A Coruña", "16": "Cuenca", "17": "Girona", "18": "Granada",
@@ -18,7 +18,7 @@ export const SPAIN_PROVINCES: Record<string, string> = {
 export const SPAIN_PROVINCE_NAMES = Object.values(SPAIN_PROVINCES).sort((a, b) => a.localeCompare(b, "es"));
 
 /** Código postal español válido (5 números, de 01000 a 52999). */
-export const isSpanishPostalCode = (zip: string) => /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(zip);
+const isSpanishPostalCode = (zip: string) => /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(zip);
 
 /** Provincia de un código postal español, o null si no es válido. */
 export const spanishProvinceOf = (zip: string) => (isSpanishPostalCode(zip.trim()) ? SPAIN_PROVINCES[zip.trim().slice(0, 2)] : null);

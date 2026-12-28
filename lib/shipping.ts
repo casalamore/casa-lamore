@@ -1,8 +1,11 @@
 import { normalizeZip, validZip } from "@/lib/postcodes";
-import { getProducts } from "@/lib/content";
+import { getProducts, getShippingSettings, type Box } from "@/lib/content";
+import type { Inquiry } from "@/lib/inquiries";
 
 /**
  * Envío con Packlink PRO: el precio a domicilio más barato para el destino y el paquete del carrito.
+ * El paquete: las cajas de «Envío y entrega» que hagan falta («Velas por caja»), con el peso de las velas y el de cada caja,
+ * y el precio se redondea siempre al euro siguiente (4,37 € → 5 €).
  *
  * Packlink no publica documentación oficial de esta API: se usa como la usan sus integraciones
  * (WooCommerce, PrestaShop…), igual que en Cousas. Clave en PACKLINK_API_KEY (Packlink PRO →
@@ -10,21 +13,7 @@ import { getProducts } from "@/lib/content";
  */
 const API = "https://api.packlink.com/v1";
 
-/*
- * Paquete. PROVISIONAL hasta que Aina dé los datos reales (luego irán a Sanity): peso de cada vela
- * ya embalada (vaso + vela + embalaje) y la caja de una vela. Con varias, se apilan en una caja de
- * la misma base y más alta.
- */
-export const SHIPPING = {
-  unitWeightG: 450,
-  box: { length: 12, width: 12, height: 12 }, // cm
-  /** Se suma al precio de Packlink (p. ej. el coste del embalaje), en céntimos. */
-  packagingExtraCents: 0,
-  /** Precio en la web redondeado al euro siguiente (4,37 € → 5 €). */
-  roundUp: true,
-};
-
-export const packlinkEnabled = () => Boolean(process.env.PACKLINK_API_KEY && process.env.SHIP_FROM_ZIP);
+export const packlinkEnabled = () => Boolean(process.env.PACKLINK_API_KEY);
 
 export class PacklinkError extends Error {
   constructor(
@@ -44,16 +33,34 @@ type PacklinkService = {
   price?: { total_price?: number };
 };
 
-/** Unidades del carrito (solo productos que existen, como mucho 10 de cada uno). */
-export async function bagUnits(items: unknown) {
-  const slugs = new Set((await getProducts()).map((p) => p.slug));
-  let units = 0;
+/** Un bulto de un envío: peso (kg) y caja (cm). */
+export type Parcel = { weightKg: number; box: Box };
+
+/**
+ * Bultos del carrito: las cajas de «Envío y entrega» que hagan falta para las velas (como mucho «Velas por
+ * caja» en cada una), con el peso de sus velas más el de la caja (redondeado a los 10 g de arriba).
+ * Todas las cajas van en el mismo envío de Packlink, que da el precio del total: con muchas velas, el
+ * precio sube con las cajas que hagan falta. Solo productos que existen, como mucho 10 de cada uno;
+ * null si está vacío. Acepta las líneas del carrito ({ slug, quantity }).
+ */
+export async function bagPackage(items: unknown): Promise<Parcel[] | null> {
+  const [products, settings] = await Promise.all([getProducts(), getShippingSettings()]);
+  const bySlug = new Map(products.map((p) => [p.slug, p]));
+  const qty = new Map<string, number>();
   for (const raw of Array.isArray(items) ? items.slice(0, 30) : []) {
     const r = raw as { slug?: unknown; quantity?: unknown };
-    if (typeof r?.slug !== "string" || !slugs.has(r.slug)) continue;
-    units += Math.min(Math.max(Math.trunc(Number(r?.quantity)) || 0, 0), 10);
+    if (typeof r?.slug !== "string" || !bySlug.has(r.slug)) continue;
+    qty.set(r.slug, Math.min((qty.get(r.slug) ?? 0) + Math.max(Math.trunc(Number(r?.quantity)) || 0, 0), 10));
   }
-  return units;
+  // Una entrada por vela, de la más pesada a la más ligera.
+  const candles = [...qty].flatMap(([slug, n]) => Array<number>(n).fill(bySlug.get(slug)!.weight ?? 0)).sort((a, b) => b - a);
+  if (!candles.length) return null;
+  const parcels: Parcel[] = [];
+  for (let i = 0; i < candles.length; i += settings.perBox) {
+    const grams = candles.slice(i, i + settings.perBox).reduce((n, g) => n + g, 0) + settings.boxWeightG;
+    parcels.push({ weightKg: Math.max(0.1, Math.ceil(grams / 10) / 100), box: settings.box });
+  }
+  return parcels;
 }
 
 /** País y código postal limpios, o null si el código no tiene el formato del país. */
@@ -64,24 +71,25 @@ export function cleanDestination(country: string, zip: string) {
 }
 
 /**
- * El envío a domicilio más barato de Packlink para un destino y un número de velas, ya con el
- * embalaje y el redondeo. null si Packlink no llega a ese destino.
+ * El envío a domicilio más barato de Packlink para un destino y sus bultos (todos en el mismo envío),
+ * redondeado al euro siguiente. null si Packlink no llega a ese destino.
  */
-export async function getShippingQuote(country: string, zip: string, units: number): Promise<ShippingQuote | null> {
+export async function getShippingQuote(country: string, zip: string, parcels: Parcel[]): Promise<ShippingQuote | null> {
   const key = process.env.PACKLINK_API_KEY;
-  const fromZip = process.env.SHIP_FROM_ZIP;
-  if (!key || !fromZip) throw new Error("Faltan PACKLINK_API_KEY o SHIP_FROM_ZIP (ver .env.example).");
-  const n = Math.max(1, units);
-  const { length, width, height } = SHIPPING.box;
+  // Origen: el código postal de la dirección de recogida (Envío y entrega) o, si no está, SHIP_FROM_ZIP.
+  const fromZip = (await getShippingSettings()).sender?.zip_code || process.env.SHIP_FROM_ZIP;
+  if (!key || !fromZip) throw new Error("Faltan PACKLINK_API_KEY o el código postal de recogida (Studio → Envío y entrega).");
   const q = new URLSearchParams({
     "from[country]": "ES",
     "from[zip]": fromZip,
     "to[country]": country,
     "to[zip]": zip,
-    "packages[0][length]": String(length),
-    "packages[0][width]": String(width),
-    "packages[0][height]": String(height * n),
-    "packages[0][weight]": String((SHIPPING.unitWeightG * n) / 1000),
+  });
+  parcels.forEach((p, i) => {
+    q.set(`packages[${i}][length]`, String(p.box.length));
+    q.set(`packages[${i}][width]`, String(p.box.width));
+    q.set(`packages[${i}][height]`, String(p.box.height));
+    q.set(`packages[${i}][weight]`, String(p.weightKg));
   });
   const res = await fetch(`${API}/services?${q}`, {
     headers: { Authorization: key, Accept: "application/json" },
@@ -95,12 +103,84 @@ export async function getShippingQuote(country: string, zip: string, units: numb
     .filter((s) => !s.delivery_to_parcelshop && typeof s.price?.total_price === "number")
     .sort((a, b) => (a.price!.total_price as number) - (b.price!.total_price as number))[0];
   if (!best) return null;
-  const cents = Math.round((best.price!.total_price as number) * 100) + SHIPPING.packagingExtraCents;
+  const cents = Math.round((best.price!.total_price as number) * 100);
   const hours = Number(best.transit_hours) || null;
   return {
-    priceCents: SHIPPING.roundUp ? Math.ceil(cents / 100) * 100 : cents,
+    priceCents: Math.ceil(cents / 100) * 100,
     carrier: best.carrier_name,
     serviceId: String(best.id),
     transitDays: hours ? Math.max(1, Math.ceil(hours / 24)) : null,
   };
 }
+
+/* ----------------------------------------------------------------------------------------------
+   Envío de una solicitud en Packlink PRO (botón del panel)
+   ---------------------------------------------------------------------------------------------- */
+
+/** Nombre completo → nombre y apellidos (Packlink los pide por separado). */
+function splitName(full: string) {
+  const [name, ...rest] = full.trim().split(/\s+/);
+  return { name: name ?? "", surname: rest.join(" ") || name || "" };
+}
+
+/**
+ * Crea el envío de una solicitud como borrador en Packlink PRO (Envíos → «Pendientes»), con la
+ * dirección de recogida de «Envío y entrega», la del cliente, las cajas calculadas como en el carrito y el
+ * servicio a domicilio más barato (el del precio del carrito). Allí Aina lo revisa, paga y descarga la
+ * etiqueta. Devuelve la referencia del envío
+ * (p. ej. «ES2026PRO0000123456»).
+ */
+export async function createPacklinkDraft(i: Inquiry): Promise<string> {
+  const key = process.env.PACKLINK_API_KEY;
+  if (!key) throw new Error("Falta PACKLINK_API_KEY.");
+  const { sender } = await getShippingSettings();
+  if (!sender) throw new Error("Falta la dirección de recogida (Studio → Envío y entrega → «Dirección de recogida»).");
+  const parcels = await bagPackage(i.items.map((it) => ({ slug: it.productId, quantity: it.quantity })));
+  if (!parcels) throw new Error("La solicitud no tiene productos que existan en la web.");
+  const { name, surname } = splitName(i.name);
+  // El servicio: el que se guardó al pedir (el del precio que vio el cliente). En solicitudes
+  // antiguas, sin él, el envío a domicilio más barato de ahora.
+  const serviceId =
+    i.packlinkService ||
+    (await getShippingQuote(i.country, i.postalCode, parcels).catch((e) => {
+      console.warn("[packlink] Sin servicio para el borrador:", e);
+      return null;
+    }))?.serviceId ||
+    "";
+  const body = {
+    shipment_custom_reference: String(i.number),
+    source: "casa-lamore-web",
+    from: sender,
+    to: {
+      name,
+      surname,
+      street1: [i.addressLine1, i.addressLine2].filter(Boolean).join(", "),
+      zip_code: i.postalCode,
+      city: i.city,
+      state: i.region,
+      country: i.country,
+      phone: i.phone,
+      email: i.email,
+    },
+    packages: parcels.map((p) => ({ weight: p.weightKg, ...p.box })),
+    content: "Velas artesanales",
+    contentvalue: i.subtotalCents / 100,
+    ...(serviceId ? { service_id: Number(serviceId) || serviceId } : {}),
+  };
+  const res = await fetch(`${API}/shipments`, {
+    method: "POST",
+    headers: { Authorization: key, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+    cache: "no-store",
+  });
+  const text = await res.text();
+  if (!res.ok) throw new PacklinkError(`Packlink ${res.status}: ${text.slice(0, 300)}`, res.status);
+  const data = (text ? JSON.parse(text) : {}) as { reference?: string; shipment_reference?: string };
+  const ref = data.reference ?? data.shipment_reference;
+  if (!ref) throw new Error(`Packlink no ha devuelto la referencia del envío: ${text.slice(0, 200)}`);
+  return ref;
+}
+
+/** Packlink PRO en la web (los envíos creados aquí salen en su lista de envíos). */
+export const PACKLINK_PRO_URL = "https://pro.packlink.es/private/shipments/all";

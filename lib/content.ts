@@ -7,7 +7,7 @@ import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/im
 
 /*
  * Todo lo que se edita en el Studio de Sanity (/studio): colecciones, productos, fragancias,
- * workshops, Home, About y Ajustes. La web es pequeña, así que se lee todo de una vez y se guarda
+ * workshops, Home, About, Ajustes y Envío y entrega. La web es pequeña, así que se lee todo de una vez y se guarda
  * («use cache», etiqueta «content»). Al publicar en el Studio, Sanity avisa a /api/revalidate y se
  * vuelve a leer; en local, lib/sanity/dev-listener.ts hace lo mismo.
  */
@@ -62,7 +62,7 @@ export type Workshop = {
 };
 /** Formas de pago de una reserva de workshop. */
 export type BookingPayment = "bizum" | "cash" | "paypal";
-export const BOOKING_PAYMENTS: BookingPayment[] = ["bizum", "cash", "paypal"];
+const BOOKING_PAYMENTS: BookingPayment[] = ["bizum", "cash", "paypal"];
 /** Pregunta propia del formulario de reserva (además de nombre, email y teléfono). */
 export type BookingQuestion = { key: string; label: string; kind: "short" | "long" | "single" | "multi"; options: string[]; other: boolean; required: boolean };
 /** Reserva de un workshop («Book a place»): datos del Studio. */
@@ -78,6 +78,15 @@ export type WorkshopBooking = {
   questions: BookingQuestion[];
 };
 export type Contact = { email: string; instagram: string; place: string };
+/** Caja de un envío, en cm. */
+export type Box = { length: number; width: number; height: number };
+/** Dirección de recogida de Packlink (Envío y entrega → «Dirección de recogida»). */
+export type Sender = { name: string; surname: string; street1: string; zip_code: string; city: string; country: "ES"; phone: string; email: string };
+/**
+ * Envío y entrega: la caja de los envíos, su peso vacía, cuántas velas caben y la dirección de
+ * recogida (null si falta algo: sin ella no se pueden crear envíos en Packlink).
+ */
+export type ShippingSettings = { box: Box; boxWeightG: number; perBox: number; prepDays: number; sender: Sender | null };
 export type Settings = Contact;
 
 /** «01», «02»…: el número de un producto en su colección o de una fragancia. */
@@ -119,7 +128,25 @@ type Raw = {
   home: { photos: SanityImage[] | null } | null;
   about: { letter: string | null; tagline: string | null } | null;
   settings: { email: string | null; instagram: string | null; place: string | null } | null;
+  shipping: RawShipping | null;
 };
+type RawShipping = {
+  boxLength: number | null;
+  boxWidth: number | null;
+  boxHeight: number | null;
+  boxWeight: number | null;
+  perBox: number | null;
+  prepDays: number | null;
+  senderName: string | null;
+  senderSurname: string | null;
+  senderStreet: string | null;
+  senderZip: string | null;
+  senderCity: string | null;
+  senderPhone: string | null;
+  senderEmail: string | null;
+};
+// Envío y entrega (documento «shipping»).
+const SHIPPING_FIELDS = "boxLength, boxWidth, boxHeight, boxWeight, perBox, prepDays, senderName, senderSurname, senderStreet, senderZip, senderCity, senderPhone, senderEmail";
 
 // En local, por si no llega el aviso del Studio, lo guardado se renueva cada minuto; publicada, cada
 // hora como mucho (el aviso de Sanity lo renueva al momento).
@@ -145,7 +172,8 @@ async function getRaw(): Promise<Raw> {
     },
     "home": *[_id == "home"][0] { "photos": photos[]${IMAGE} },
     "about": *[_id == "about"][0] { letter, tagline },
-    "settings": *[_id == "settings"][0] { email, instagram, place }
+    "settings": *[_id == "settings"][0] { email, instagram, place },
+    "shipping": *[_id == "shipping"][0] { ${SHIPPING_FIELDS} }
   }`);
 }
 
@@ -258,6 +286,15 @@ async function getSite() {
     instagram: s?.instagram ?? "",
     place: s?.place ?? "",
   };
+  // Sin rellenar en el Studio (son obligatorios): una caja de 12 × 12 × 12 cm de 100 g para una vela.
+  const sh = raw.shipping;
+  const shipping: ShippingSettings = {
+    box: toBox(sh?.boxLength, sh?.boxWidth, sh?.boxHeight) ?? { length: 12, width: 12, height: 12 },
+    boxWeightG: typeof sh?.boxWeight === "number" && sh.boxWeight >= 0 ? sh.boxWeight : 100,
+    perBox: Math.max(1, Math.floor(sh?.perBox ?? 1) || 1),
+    prepDays: Math.max(0, Math.floor(sh?.prepDays ?? 0) || 0),
+    sender: toSender(sh),
+  };
   return {
     collections,
     products,
@@ -269,7 +306,30 @@ async function getSite() {
       tagline: (raw.about?.tagline ?? "").split("\n").map((l) => l.trim()).filter(Boolean),
     },
     settings,
+    shipping,
   };
+}
+
+function toSender(s: RawShipping | null): Sender | null {
+  const t = (v: string | null | undefined) => (v ?? "").trim();
+  const sender: Sender = {
+    name: t(s?.senderName),
+    surname: t(s?.senderSurname),
+    street1: t(s?.senderStreet),
+    zip_code: t(s?.senderZip),
+    city: t(s?.senderCity),
+    country: "ES",
+    phone: t(s?.senderPhone),
+    email: t(s?.senderEmail),
+  };
+  return sender.name && sender.street1 && sender.zip_code && sender.city && sender.phone && sender.email ? sender : null;
+}
+
+const positive = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? n : null);
+/** Caja con sus tres medidas, o null si falta alguna. */
+function toBox(length: number | null | undefined, width: number | null | undefined, height: number | null | undefined): Box | null {
+  const [l, w, h] = [positive(length), positive(width), positive(height)];
+  return l && w && h ? { length: l, width: w, height: h } : null;
 }
 
 export const getCollections = async () => (await getSite()).collections;
@@ -282,6 +342,7 @@ export const getWorkshop = async (slug: string) => (await getWorkshops()).find((
 export const getHome = async () => (await getSite()).home;
 export const getAbout = async () => (await getSite()).about;
 export const getSettings = async () => (await getSite()).settings;
+export const getShippingSettings = async () => (await getSite()).shipping;
 
 /** Cabecera, menús y pie: colecciones, fragancias y contacto. */
 export async function getMenuData(): Promise<MenuData> {

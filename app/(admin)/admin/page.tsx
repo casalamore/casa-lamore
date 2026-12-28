@@ -85,7 +85,7 @@ async function Inquiries({ searchParams }: { searchParams: PageProps<"/admin">["
 export default function InquiriesPage({ searchParams }: PageProps<"/admin">) {
   return (
     <>
-      <AdminHeader />
+      <AdminHeader current="orders" />
       <main className={`${ui.page} py-6 sm:py-8`}>
         <h1 className="sr-only">Solicitudes</h1>
         <Suspense fallback={<div className={`${ui.card} ${ui.muted} px-5 py-12 text-center`}>Cargando solicitudes…</div>}>

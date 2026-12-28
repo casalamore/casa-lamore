@@ -1,36 +1,99 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Casa Lamore
 
-## Getting Started
+Web de [Casa Lamore](https://casalamoree.com), la tienda de velas de Aina. Funciona como expositor con carrito: el cliente elige las velas, pone sus datos y manda una **solicitud** («Inquiry»). Aina cobra a mano por Bizum o PayPal y lo gestiona todo desde el panel `/admin`. También tiene las **reservas de los workshops** («Book a place»).
 
-First, run the development server:
+Hecha por [Elvis Fabricio](https://www.elvisfabricio.com).
+
+## Stack
+
+- **Next.js 16** (App Router, Cache Components) + React 19 + Tailwind CSS 4, en **Vercel**.
+- **Sanity** (Studio en `/studio`) para el contenido: productos, colecciones, fragancias, workshops, páginas, envío y ajustes.
+- **Neon** (Postgres) para las solicitudes y las reservas.
+- **Resend** para los correos.
+- **Packlink PRO** para el precio del envío y para crear los envíos desde el panel.
+
+## Puesta en marcha
 
 ```bash
+npm install
+cp .env.example .env.local   # y rellenarlo (cada variable está explicada ahí)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Web: http://localhost:3000
+- Studio: http://localhost:3000/studio
+- Panel: http://localhost:3000/admin
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Para comprobar la conexión con Neon: `node --env-file=.env.local scripts/probar-neon.mjs`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Estructura
 
-## Learn More
+```
+app/
+  (site)/        La web: home, colecciones, producto, fragancias, workshops, about, carrito y cookies
+  (studio)/      Sanity Studio (/studio)
+  (admin)/admin/ Panel de Aina: pedidos (solicitudes), reservas y exportar a CSV
+  api/           inquiry (solicitud), booking (reserva), shipping (precio del envío),
+                 revalidate (aviso de Sanity) y draft-mode (vista previa del Studio)
+components/      Componentes de la web (y components/admin/, los del panel)
+lib/             Contenido de Sanity, solicitudes y reservas (Neon), envío (Packlink), correos, panel…
+sanity/          Esquemas y menú del Studio
+db/              SQL de las tablas de Neon (referencia; las columnas y tablas nuevas se crean solas)
+public/          boot.js (zoom de los campos en iPhone), logo y logo de los correos
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Cómo funciona
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Contenido (Sanity)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Todo el contenido se lee de una vez y se guarda en caché (`lib/content.ts`).
+- Al publicar en el Studio, el webhook de Sanity avisa a `/api/revalidate` y la web se actualiza al momento. En local lo hace `lib/sanity/dev-listener.ts`.
+- La vista previa del Studio («Vista previa») usa el modo borrador de Next.js con `SANITY_API_READ_TOKEN`.
 
-## Deploy on Vercel
+### Solicitudes (carrito)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. El carrito se guarda en el navegador. Al poner país y código postal, `/api/shipping` calcula el envío con Packlink.
+2. Al enviar, `/api/inquiry` comprueba los precios, guarda la solicitud en Neon con un número aleatorio de 5 cifras y manda dos correos: el aviso a Aina y la confirmación al cliente, con el total y cómo pagar.
+3. En el panel, Aina sigue tres pasos. Cada paso manda su correo al cliente y, una vez enviado, queda bloqueado:
+   - datos de pago;
+   - pago recibido;
+   - enviada, con el seguimiento.
+4. Con «Crear envío en Packlink» se crea el envío como borrador en Packlink PRO. Aina lo paga y descarga la etiqueta allí.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Envío (Packlink PRO)
+
+Se configura en el Studio, en «Envío y entrega», y se calcula en `lib/shipping.ts`:
+
+- **Paquete:**
+  - cada vela tiene su peso en la ficha;
+  - la caja (medidas y peso vacía) y las «Velas por caja» están en «Envío y entrega»;
+  - si el pedido lleva más velas de las que caben, se cuentan las cajas que hagan falta.
+- **Precio:** el envío a domicilio más barato de Packlink para esas cajas. Ya lleva IVA y se redondea al euro siguiente.
+- **Plazo:** el carrito muestra los días de preparación más lo que tarda la mensajería.
+- **Borrador en Packlink:** se crea con el mismo servicio que vio el cliente y con la dirección de recogida de «Envío y entrega».
+
+### Reservas de workshops
+
+- Se configuran en cada workshop, en la pestaña «Reservas»:
+  - abrir o cerrar las reservas;
+  - hora, lugar, dirección y precio;
+  - formas de pago;
+  - preguntas del formulario.
+- Cada reserva es de una persona.
+- `/api/booking` guarda la reserva en Neon y manda el aviso a Aina y la confirmación con cómo pagar.
+- En el panel, en «Reservas», Aina puede marcar como pagada, cancelar, restaurar y exportar a CSV.
+
+### Panel (`/admin`)
+
+- Protegido con contraseña: `ADMIN_PASSWORD`. La sesión se firma con `ADMIN_SESSION_SECRET`.
+- `proxy.ts` deja fuera a quien no ha iniciado sesión.
+
+## Publicar
+
+- Se publica en Vercel con cada push a `main`.
+- Las variables de `.env.example` tienen que estar también en Vercel.
+- **Al conectar el dominio:**
+  1. Poner `SITE_URL=https://casalamoree.com`.
+  2. Cambiar la URL del webhook de Sanity a `https://casalamoree.com/api/revalidate`.
+  3. Añadir el dominio en Sanity → API → CORS origins.
+  4. Verificar el dominio en Resend y usarlo en `EMAIL_FROM`.

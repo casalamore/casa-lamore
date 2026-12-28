@@ -155,7 +155,7 @@ function Row({ b }: { b: Booking }) {
 export default function BookingsPage({ searchParams }: PageProps<"/admin/reservas">) {
   return (
     <>
-      <AdminHeader />
+      <AdminHeader current="bookings" />
       <main className={`${ui.page} py-6 sm:py-8`}>
         <h1 className="sr-only">Reservas</h1>
         <Suspense fallback={<div className={`${ui.card} ${ui.muted} px-5 py-12 text-center`}>Cargando reservas…</div>}>

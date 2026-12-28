@@ -213,7 +213,8 @@ export function Bag({ countries }: { countries: string[] }) {
               <BagLine key={i.slug} item={i} compact />
             ))}
           </ul>
-          {/* Misma separación bajo la línea que encima: el hueco del último producto (26 px, 23 en escritorio; BagLine «compact»). */}
+          {/* Misma separación bajo la línea que encima: el hueco del último producto (26 px, 23 en escritorio;
+              BagLine «compact»). La línea del total, igual: 10 + 16 = 26 encima y 26 debajo (23 en escritorio). */}
           <dl className="mt-[26px] grid gap-[10px] text-body lg:mt-[23px]">
             <div className="flex justify-between gap-[15px]">
               <dt>Subtotal</dt>
@@ -229,7 +230,7 @@ export function Bag({ countries }: { countries: string[] }) {
               </dd>
             </div>
             {shipping.kind === "quote" && (
-              <div className="flex justify-between gap-[15px] border-t-[0.5px] border-black pt-[10px]">
+              <div className="mt-[16px] flex justify-between gap-[15px] border-t-[0.5px] border-black pt-[26px] lg:mt-[13px] lg:pt-[23px]">
                 <dt>Total</dt>
                 <dd>{formatPrice(subtotal + shipping.priceCents)}</dd>
               </div>
@@ -351,7 +352,7 @@ export function Bag({ countries }: { countries: string[] }) {
               {error}
             </p>
           )}
-          <div className="mt-[30px]">
+          <div className="mt-[52px]">
             <button type="submit" form="bag-form" disabled={sending} className="cta disabled:opacity-40">
               {sending ? "Sending…" : "Inquiry"}
             </button>

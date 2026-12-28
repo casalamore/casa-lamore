@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { Flash } from "@/components/admin/Flash";
-import { STATUS_LABEL, StatusBadge } from "@/components/admin/StatusBadge";
+import { StatusBadge } from "@/components/admin/StatusBadge";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { ui } from "@/components/admin/ui";
-import { changeStatus, markPaid, markShipped, saveNotes, sendPaymentRequest } from "@/lib/admin/actions";
+import { createPacklinkShipment, deleteInquiry, markPaid, markShipped, saveNotes, sendPaymentRequest } from "@/lib/admin/actions";
 import { readFlash } from "@/lib/admin/flash";
 import { date } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/session";
@@ -17,7 +17,8 @@ import { CopyButton } from "@/components/admin/CopyButton";
 import { Picture } from "@/components/Picture";
 import { getProducts } from "@/lib/content";
 import { formatPrice } from "@/lib/format";
-import { getInquiryByNumber, STATUSES, type CustomerEmail, type Inquiry, type PaymentMethod } from "@/lib/inquiries";
+import { PACKLINK_PRO_URL, packlinkEnabled } from "@/lib/shipping";
+import { getInquiryByNumber, type CustomerEmail, type Inquiry, type PaymentMethod } from "@/lib/inquiries";
 
 export const metadata: Metadata = { title: "Solicitud" };
 
@@ -55,9 +56,14 @@ function Notify({ label = "Enviar correo al cliente" }: { label?: string }) {
   );
 }
 
-/** Si ya se mandó ese correo, lo dice (el botón pasa a «Reenviar…»). */
+/** Si ya se mandó ese correo, lo dice (y su paso queda en gris, sin poder volver a enviarlo). */
 const sentTag = (i: Inquiry, kind: CustomerEmail) =>
-  i.notified.includes(kind) ? <span className="text-[12px] font-medium text-[#05690d]">Correo enviado ✓</span> : null;
+  i.notified.includes(kind) ? (
+    // Como la etiqueta del estado (StatusBadge), en verde.
+    <span className="inline-flex items-center whitespace-nowrap rounded bg-[#d7f7c2] px-1.5 py-px text-[12px] font-medium leading-[18px] text-[#05690d]">
+      Correo enviado ✓
+    </span>
+  ) : null;
 
 /** Los tres pasos: pedir el pago, pago recibido y enviada. Cada uno manda su correo al cliente. */
 function Steps({ i }: { i: Inquiry }) {
@@ -65,33 +71,37 @@ function Steps({ i }: { i: Inquiry }) {
   return (
     <>
       <Card title="1 · Datos de pago" aside={sentTag(i, "payment_request")}>
-        <form action={sendPaymentRequest.bind(null, i.id)} className="grid gap-4">
-          <p className={ui.muted}>
-            {i.notified.includes("payment_request")
-              ? "Ya le llegaron con la confirmación de la solicitud. Si cambias el envío, reenvíaselos."
-              : "No se pudo calcular el envío al hacer la solicitud: pon el precio y envíale los datos de pago."}
-          </p>
-          {!bizum && <p className="text-[13px] text-[#b45309]">Falta PAYMENT_BIZUM en las variables: Bizum no saldrá en el correo.</p>}
-          <label className="grid max-w-[200px] gap-1.5">
-            <span className={ui.label}>Envío (€)</span>
-            <input name="shipping" required inputMode="decimal" defaultValue={euros(i.shippingCents)} placeholder="6,50" className={ui.input} />
-          </label>
-          <Message />
-          <div>
-            <SubmitButton
-              confirm={{
-                title: "¿Enviar los datos de pago?",
-                message: (
-                  <>
-                    A {i.email} le llegará el total con el envío y cómo pagar (Bizum o PayPal).
-                  </>
-                ),
-                label: "Enviar correo",
-              }}
-            >
-              {i.notified.includes("payment_request") ? "Reenviar datos de pago" : "Enviar datos de pago"}
-            </SubmitButton>
-          </div>
+        <form action={sendPaymentRequest.bind(null, i.id)}>
+          {/* Con el correo ya enviado, todo el paso queda en gris y sin poder cambiarse. */}
+          <fieldset disabled={i.notified.includes("payment_request")} className="grid gap-4 disabled:opacity-70">
+            <p className={ui.muted}>
+              {i.notified.includes("payment_request")
+                ? "Ya le llegaron con la confirmación de la solicitud."
+                : "No se pudo calcular el envío al hacer la solicitud: pon el precio y envíale los datos de pago."}
+            </p>
+            {!bizum && <p className="text-[13px] text-[#b45309]">Falta PAYMENT_BIZUM en las variables: Bizum no saldrá en el correo.</p>}
+            <label className="grid max-w-[200px] gap-1.5">
+              <span className={ui.label}>Envío (€)</span>
+              <input name="shipping" required inputMode="decimal" defaultValue={euros(i.shippingCents)} placeholder="6,50" className={ui.input} />
+            </label>
+            <Message />
+            <div>
+              <SubmitButton
+                done={i.notified.includes("payment_request") ? "Datos de pago enviados" : undefined}
+                confirm={{
+                  title: "¿Enviar los datos de pago?",
+                  message: (
+                    <>
+                      A {i.email} le llegará el total con el envío y cómo pagar (Bizum o PayPal).
+                    </>
+                  ),
+                  label: "Enviar correo",
+                }}
+              >
+                Enviar datos de pago
+              </SubmitButton>
+            </div>
+          </fieldset>
         </form>
       </Card>
 
@@ -125,55 +135,61 @@ function Steps({ i }: { i: Inquiry }) {
       )}
 
       <Card title="2 · Pago recibido" aside={sentTag(i, "paid")}>
-        <form action={markPaid.bind(null, i.id)} className="grid gap-4">
-          {i.paidAt && (
-            <p className={ui.muted}>
-              Pagada el {date(i.paidAt)}
-              {i.paymentMethod && ` por ${METHOD_LABEL[i.paymentMethod]}`}.
-            </p>
-          )}
-          <label className="grid max-w-[200px] gap-1.5">
-            <span className={ui.label}>Cómo ha pagado</span>
-            <select name="method" required defaultValue={i.paymentMethod ?? ""} className={ui.select}>
-              <option value="" disabled>
-                Elige
-              </option>
-              {Object.entries(METHOD_LABEL).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
+        <form action={markPaid.bind(null, i.id)}>
+          <fieldset disabled={i.notified.includes("paid")} className="grid gap-4 disabled:opacity-70">
+            {i.paidAt && (
+              <p className={ui.muted}>
+                Pagada el {date(i.paidAt)}
+                {i.paymentMethod && ` por ${METHOD_LABEL[i.paymentMethod]}`}.
+              </p>
+            )}
+            <label className="grid max-w-[200px] gap-1.5">
+              <span className={ui.label}>Cómo ha pagado</span>
+              <select name="method" required defaultValue={i.paymentMethod ?? ""} className={ui.select}>
+                <option value="" disabled>
+                  Elige
                 </option>
-              ))}
-            </select>
-          </label>
-          <Message />
-          <Notify label="Enviar «Payment received» al cliente" />
-          <div>
-            <SubmitButton>{i.paidAt ? "Guardar" : "Marcar como pagada"}</SubmitButton>
-          </div>
+                {Object.entries(METHOD_LABEL).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Message />
+            <Notify label="Enviar «Payment received» al cliente" />
+            <div>
+              <SubmitButton done={i.notified.includes("paid") ? "Correo de pago enviado" : undefined}>{i.paidAt ? "Guardar" : "Marcar como pagada"}</SubmitButton>
+            </div>
+          </fieldset>
         </form>
       </Card>
 
       <Card title="3 · Enviada" aside={sentTag(i, "shipped")}>
-        <form action={markShipped.bind(null, i.id)} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <form action={markShipped.bind(null, i.id)}>
+          <fieldset disabled={i.notified.includes("shipped")} className="grid gap-4 disabled:opacity-70">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5">
+                <span className={ui.label}>Transportista</span>
+                <input name="tracking_carrier" defaultValue={i.trackingCarrier} placeholder="Correos Express, GLS…" className={ui.input} />
+              </label>
+              <label className="grid gap-1.5">
+                <span className={ui.label}>Número de seguimiento</span>
+                <input name="tracking_number" defaultValue={i.trackingNumber} className={ui.input} />
+              </label>
+            </div>
             <label className="grid gap-1.5">
-              <span className={ui.label}>Transportista</span>
-              <input name="tracking_carrier" defaultValue={i.trackingCarrier} placeholder="Correos Express, GLS…" className={ui.input} />
+              <span className={ui.label}>Enlace de seguimiento (opcional)</span>
+              <input name="tracking_url" type="text" inputMode="url" autoComplete="off" defaultValue={i.trackingUrl} placeholder="Pega el enlace de la mensajería" className={ui.input} />
             </label>
-            <label className="grid gap-1.5">
-              <span className={ui.label}>Número de seguimiento</span>
-              <input name="tracking_number" defaultValue={i.trackingNumber} className={ui.input} />
-            </label>
-          </div>
-          <label className="grid gap-1.5">
-            <span className={ui.label}>Enlace de seguimiento (opcional)</span>
-            <input name="tracking_url" type="text" inputMode="url" autoComplete="off" defaultValue={i.trackingUrl} placeholder="Pega el enlace de la mensajería" className={ui.input} />
-          </label>
-          <Message />
-          <Notify label="Enviar «Your order is on its way» al cliente" />
-          <div>
-            <SubmitButton>{i.shippedAt ? "Guardar seguimiento" : "Marcar como enviada"}</SubmitButton>
-          </div>
+            <Message />
+            <Notify label="Enviar «Your order is on its way» al cliente" />
+            <div>
+              <SubmitButton done={i.notified.includes("shipped") ? "Correo de envío enviado" : undefined}>
+                {i.shippedAt ? "Guardar seguimiento" : "Marcar como enviada"}
+              </SubmitButton>
+            </div>
+          </fieldset>
         </form>
       </Card>
     </>
@@ -273,6 +289,29 @@ async function Detail({ params }: PageProps<"/admin/[number]">) {
             </div>
           </Card>
 
+          {(packlinkEnabled() || i.packlinkRef) && i.status !== "cancelled" && (
+            <Card title="Packlink PRO">
+              {i.packlinkRef ? (
+                <div className="grid gap-3">
+                  <p>
+                    Envío creado: <span className="font-medium">{i.packlinkRef}</span>
+                  </p>
+                  <p className={ui.muted}>Complétalo en Packlink: transportista, pago y etiqueta. Luego pon aquí abajo el seguimiento.</p>
+                  <a href={PACKLINK_PRO_URL} target="_blank" rel="noopener noreferrer" className={`${ui.btnSecondary} justify-self-start`}>
+                    Abrir Packlink PRO ↗
+                  </a>
+                </div>
+              ) : (
+                <form action={createPacklinkShipment.bind(null, i.id)} className="grid gap-3">
+                  <p className={ui.muted}>Crea el envío como borrador en Packlink, con la dirección del cliente y las cajas. Revisa antes la dirección en «Cliente».</p>
+                  <div>
+                    <SubmitButton>Crear envío en Packlink</SubmitButton>
+                  </div>
+                </form>
+              )}
+            </Card>
+          )}
+
           <Card title="Notas privadas">
             <form action={saveNotes.bind(null, i.id)} className="grid gap-3">
               <textarea name="notes" rows={4} maxLength={5000} defaultValue={i.notes} className={`${ui.input} resize-y`} />
@@ -282,18 +321,21 @@ async function Detail({ params }: PageProps<"/admin/[number]">) {
             </form>
           </Card>
 
-          <Card title="Estado">
-            <form action={changeStatus.bind(null, i.id)} className="grid gap-3">
-              <p className={`${ui.muted} text-[13px]`}>Para corregirlo o cancelar la solicitud. No envía ningún correo.</p>
-              <select name="status" defaultValue={i.status} className={ui.select}>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
+          <Card title="Borrar">
+            <form action={deleteInquiry.bind(null, i.id)} className="grid gap-3">
+              <p className={`${ui.muted} text-[13px]`}>Para quitar del panel una solicitud de prueba o que no va a seguir adelante.</p>
               <div>
-                <SubmitButton className={ui.btnSecondary}>Cambiar estado</SubmitButton>
+                <SubmitButton
+                  className={ui.btnDanger}
+                  confirm={{
+                    title: `¿Borrar la solicitud nº ${i.number}?`,
+                    message: "Desaparece del panel para siempre (no se puede deshacer). No se envía ningún correo.",
+                    label: "Borrar",
+                    danger: true,
+                  }}
+                >
+                  Borrar solicitud
+                </SubmitButton>
               </div>
             </form>
           </Card>
@@ -307,7 +349,7 @@ async function Detail({ params }: PageProps<"/admin/[number]">) {
 export default function InquiryPage(props: PageProps<"/admin/[number]">) {
   return (
     <>
-      <AdminHeader />
+      <AdminHeader current="orders" />
       <main className={`${ui.page} py-6 sm:py-8`}>
         <Suspense fallback={<div className={`${ui.card} ${ui.muted} px-5 py-12 text-center`}>Cargando la solicitud…</div>}>
           <Detail {...props} />

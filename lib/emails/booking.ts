@@ -26,6 +26,10 @@ const table = (rows: [string, string][]) =>
     .map(([l, v]) => row(l, v))
     .join("")}</table>`;
 
+/** «domingo, 20 de diciembre» (para el correo de Aina, en español). */
+const dayEs = (date: string | null) =>
+  date ? new Date(`${date}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "";
+
 /** Fecha, hora, lugar y precio del workshop. */
 function details(s: Sent, lang: "es" | "en") {
   const b = s.booking;
@@ -33,7 +37,7 @@ function details(s: Sent, lang: "es" | "en") {
   return section(
     heading(s.workshopTitle) +
       table([
-        [t.date, s.dateLabel],
+        [t.date, lang === "es" ? dayEs(s.workshopDate) || s.dateLabel : s.dateLabel],
         [t.time, b.time],
         [t.place, [b.place, b.address].filter(Boolean).join("\n")],
         [t.price, s.priceCents ? formatPrice(s.priceCents) : ""],
