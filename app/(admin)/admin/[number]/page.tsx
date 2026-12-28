@@ -7,7 +7,7 @@ import { Flash } from "@/components/admin/Flash";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { ui } from "@/components/admin/ui";
-import { createPacklinkShipment, deleteInquiry, markPaid, markShipped, saveNotes, sendPaymentRequest } from "@/lib/admin/actions";
+import { cancelInquiry, createPacklinkShipment, deleteInquiry, restoreInquiry, markPaid, markShipped, saveNotes, sendPaymentRequest } from "@/lib/admin/actions";
 import { readFlash } from "@/lib/admin/flash";
 import { date } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/session";
@@ -326,23 +326,50 @@ async function Detail({ params }: PageProps<"/admin/[number]">) {
             </form>
           </Card>
 
-          <Card title="Borrar">
-            <form action={deleteInquiry.bind(null, i.id)} className="grid gap-3">
-              <p className={`${ui.muted} text-[13px]`}>Para quitar del panel una solicitud de prueba o que no va a seguir adelante.</p>
-              <div>
-                <SubmitButton
-                  className={ui.btnDanger}
-                  confirm={{
-                    title: `¿Borrar la solicitud nº ${i.number}?`,
-                    message: "Desaparece del panel para siempre (no se puede deshacer). No se envía ningún correo.",
-                    label: "Borrar",
-                    danger: true,
-                  }}
-                >
-                  Borrar solicitud
-                </SubmitButton>
-              </div>
-            </form>
+          <Card title="Estado">
+            <div className="grid gap-4">
+              {i.status === "cancelled" ? (
+                <form action={restoreInquiry.bind(null, i.id)} className="grid gap-3">
+                  <p className={`${ui.muted} text-[13px]`}>Cancelada. Si al final sigue adelante, restáurala.</p>
+                  <div>
+                    <SubmitButton className={ui.btnSecondary}>Restaurar solicitud</SubmitButton>
+                  </div>
+                </form>
+              ) : (
+                <form action={cancelInquiry.bind(null, i.id)} className="grid gap-3">
+                  <p className={`${ui.muted} text-[13px]`}>Si al final no paga o no sigue adelante. No se envía ningún correo.</p>
+                  <div>
+                    <SubmitButton
+                      className={ui.btnSecondary}
+                      confirm={{
+                        title: `¿Cancelar la solicitud nº ${i.number}?`,
+                        message: "Pasa a «Cancelada». No se envía ningún correo y se puede restaurar.",
+                        label: "Cancelar solicitud",
+                        danger: true,
+                      }}
+                    >
+                      Cancelar solicitud
+                    </SubmitButton>
+                  </div>
+                </form>
+              )}
+              <form action={deleteInquiry.bind(null, i.id)} className="grid gap-3 border-t border-[#efefef] pt-4">
+                <p className={`${ui.muted} text-[13px]`}>Para quitar del panel una solicitud de prueba. No se puede deshacer.</p>
+                <div>
+                  <SubmitButton
+                    className={ui.btnDanger}
+                    confirm={{
+                      title: `¿Borrar la solicitud nº ${i.number}?`,
+                      message: "Desaparece del panel para siempre (no se puede deshacer). No se envía ningún correo.",
+                      label: "Borrar",
+                      danger: true,
+                    }}
+                  >
+                    Borrar solicitud
+                  </SubmitButton>
+                </div>
+              </form>
+            </div>
           </Card>
         </div>
       </div>

@@ -158,6 +158,21 @@ export async function createPacklinkShipment(id: string) {
   await back(i, `Envío creado en Packlink (${ref}). Complétalo allí: transportista, pago y etiqueta.`);
 }
 
+/** «Cancelar solicitud»: pasa a «Cancelada» (p. ej. si al final no paga), sin correos. */
+export async function cancelInquiry(id: string) {
+  const i = await load(id);
+  await updateInquiry(i.id, { status: "cancelled" });
+  await back(i, "Solicitud cancelada.");
+}
+
+/** «Restaurar solicitud»: vuelve al estado que le toca por lo que ya se ha hecho (enviada, pagada…). */
+export async function restoreInquiry(id: string) {
+  const i = await load(id);
+  const status = i.shippedAt ? "shipped" : i.paidAt ? "paid" : i.notified.includes("payment_request") ? "awaiting_payment" : "new";
+  await updateInquiry(i.id, { status });
+  await back(i, "Solicitud restaurada.");
+}
+
 /** «Borrar solicitud»: la quita del panel para siempre y vuelve a la lista. */
 export async function deleteInquiry(id: string) {
   const i = await load(id);
