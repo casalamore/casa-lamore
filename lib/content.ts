@@ -86,7 +86,9 @@ export type Sender = { name: string; surname: string; street1: string; zip_code:
  * Envío y entrega: la caja de los envíos, su peso vacía, cuántas velas caben y la dirección de
  * recogida (null si falta algo: sin ella no se pueden crear envíos en Packlink).
  */
-export type ShippingSettings = { box: Box; boxWeightG: number; perBox: number; prepDays: number; sender: Sender | null };
+/** Una caja de envío (Envío y entrega → «Cajas»): medidas, peso vacía (g) y cuántas velas caben. */
+export type ShippingBox = { box: Box; weightG: number; capacity: number };
+export type ShippingSettings = { boxes: ShippingBox[]; prepDays: number; sender: Sender | null };
 export type Settings = Contact;
 
 /** «01», «02»…: el número de un producto en su colección o de una fragancia. */
@@ -131,11 +133,7 @@ type Raw = {
   shipping: RawShipping | null;
 };
 type RawShipping = {
-  boxLength: number | null;
-  boxWidth: number | null;
-  boxHeight: number | null;
-  boxWeight: number | null;
-  perBox: number | null;
+  boxes: { length: number | null; width: number | null; height: number | null; weight: number | null; capacity: number | null }[] | null;
   prepDays: number | null;
   senderName: string | null;
   senderSurname: string | null;
@@ -146,7 +144,7 @@ type RawShipping = {
   senderEmail: string | null;
 };
 // Envío y entrega (documento «shipping»).
-const SHIPPING_FIELDS = "boxLength, boxWidth, boxHeight, boxWeight, perBox, prepDays, senderName, senderSurname, senderStreet, senderZip, senderCity, senderPhone, senderEmail";
+const SHIPPING_FIELDS = "boxes[] { length, width, height, weight, capacity }, prepDays, senderName, senderSurname, senderStreet, senderZip, senderCity, senderPhone, senderEmail";
 
 // En local, por si no llega el aviso del Studio, lo guardado se renueva cada minuto; publicada, cada
 // hora como mucho (el aviso de Sanity lo renueva al momento).
@@ -286,12 +284,9 @@ async function getSite() {
     instagram: s?.instagram ?? "",
     place: s?.place ?? "",
   };
-  // Sin rellenar en el Studio (son obligatorios): una caja de 12 × 12 × 12 cm de 100 g para una vela.
   const sh = raw.shipping;
   const shipping: ShippingSettings = {
-    box: toBox(sh?.boxLength, sh?.boxWidth, sh?.boxHeight) ?? { length: 12, width: 12, height: 12 },
-    boxWeightG: typeof sh?.boxWeight === "number" && sh.boxWeight >= 0 ? sh.boxWeight : 100,
-    perBox: Math.max(1, Math.floor(sh?.perBox ?? 1) || 1),
+    boxes: toBoxes(sh),
     prepDays: Math.max(0, Math.floor(sh?.prepDays ?? 0) || 0),
     sender: toSender(sh),
   };
@@ -308,6 +303,18 @@ async function getSite() {
     settings,
     shipping,
   };
+}
+
+/**
+ * Las cajas, de la que menos velas lleva a la que más. Sin ninguna en el Studio (es obligatorio), una
+ * de 15 × 15 × 15 cm y 150 g para una vela.
+ */
+function toBoxes(s: RawShipping | null): ShippingBox[] {
+  const list = (s?.boxes ?? [])
+    .map((b) => ({ box: toBox(b.length, b.width, b.height), weightG: Math.max(0, b.weight ?? 0), capacity: Math.floor(b.capacity ?? 0) }))
+    .filter((b): b is ShippingBox => !!b.box && b.capacity >= 1)
+    .sort((a, b) => a.capacity - b.capacity);
+  return list.length ? list : [{ box: { length: 15, width: 15, height: 15 }, weightG: 150, capacity: 1 }];
 }
 
 function toSender(s: RawShipping | null): Sender | null {

@@ -66,9 +66,10 @@ Se configura en el Studio, en «Envío y entrega», y se calcula en `lib/shippin
 
 - **Paquete:**
   - cada vela tiene su peso en la ficha;
-  - la caja (medidas y peso vacía) y las «Velas por caja» están en «Envío y entrega»;
-  - si el pedido lleva más velas de las que caben, se cuentan las cajas que hagan falta.
-- **Precio:** el envío a domicilio más barato de Packlink para esas cajas. Ya lleva IVA y se redondea al euro siguiente.
+  - en «Envío y entrega» → «Cajas» están las cajas de Aina: medidas, peso vacía y cuántas velas caben;
+  - el pedido va en la caja más pequeña en la que caben todas las velas, y pesa lo que las velas más la caja;
+  - si no caben ni en la más grande, se cuentan las cajas que hagan falta.
+- **Precio:** el envío a domicilio más barato de Packlink para ese paquete. Ya lleva IVA y se redondea al euro siguiente.
 - **Plazo:** el carrito muestra los días de preparación más lo que tarda la mensajería.
 - **Borrador en Packlink:** se crea con el mismo servicio que vio el cliente y con la dirección de recogida de «Envío y entrega».
 

@@ -4,7 +4,7 @@ import type { Inquiry } from "@/lib/inquiries";
 
 /**
  * Envío con Packlink PRO: el precio a domicilio más barato para el destino y el paquete del carrito.
- * El paquete: las cajas de «Envío y entrega» que hagan falta («Velas por caja»), con el peso de las velas y el de cada caja,
+ * El paquete: la caja de «Envío y entrega» en la que caben las velas, con el peso de las velas y el de la caja,
  * y el precio se redondea siempre al euro siguiente (4,37 € → 5 €).
  *
  * Packlink no publica documentación oficial de esta API: se usa como la usan sus integraciones
@@ -37,11 +37,12 @@ type PacklinkService = {
 export type Parcel = { weightKg: number; box: Box };
 
 /**
- * Bultos del carrito: las cajas de «Envío y entrega» que hagan falta para las velas (como mucho «Velas por
- * caja» en cada una), con el peso de sus velas más el de la caja (redondeado a los 10 g de arriba).
- * Todas las cajas van en el mismo envío de Packlink, que da el precio del total: con muchas velas, el
- * precio sube con las cajas que hagan falta. Solo productos que existen, como mucho 10 de cada uno;
- * null si está vacío. Acepta las líneas del carrito ({ slug, quantity }).
+ * Bultos del carrito, como los prepararía Aina: todas las velas en la caja más pequeña en la que caben
+ * (Envío y entrega → «Cajas»). Si no caben ni en la más grande, se llenan cajas grandes (las velas más
+ * pesadas primero) y las que sobran van en la más pequeña en la que quepan. Cada bulto pesa lo que sus
+ * velas más su caja (redondeado a los 10 g de arriba). Todos van en el mismo envío de Packlink. Solo
+ * productos que existen, como mucho 10 de cada uno; null si está vacío. Acepta las líneas del carrito
+ * ({ slug, quantity }).
  */
 export async function bagPackage(items: unknown): Promise<Parcel[] | null> {
   const [products, settings] = await Promise.all([getProducts(), getShippingSettings()]);
@@ -55,10 +56,16 @@ export async function bagPackage(items: unknown): Promise<Parcel[] | null> {
   // Una entrada por vela, de la más pesada a la más ligera.
   const candles = [...qty].flatMap(([slug, n]) => Array<number>(n).fill(bySlug.get(slug)!.weight ?? 0)).sort((a, b) => b - a);
   if (!candles.length) return null;
+  const boxes = settings.boxes; // de menos a más velas
+  const largest = boxes[boxes.length - 1];
   const parcels: Parcel[] = [];
-  for (let i = 0; i < candles.length; i += settings.perBox) {
-    const grams = candles.slice(i, i + settings.perBox).reduce((n, g) => n + g, 0) + settings.boxWeightG;
-    parcels.push({ weightKg: Math.max(0.1, Math.ceil(grams / 10) / 100), box: settings.box });
+  let rest = candles;
+  while (rest.length) {
+    const box = boxes.find((b) => b.capacity >= rest.length) ?? largest;
+    const inside = rest.slice(0, box.capacity);
+    rest = rest.slice(box.capacity);
+    const grams = inside.reduce((n, g) => n + g, 0) + box.weightG;
+    parcels.push({ weightKg: Math.max(0.1, Math.ceil(grams / 10) / 100), box: box.box });
   }
   return parcels;
 }

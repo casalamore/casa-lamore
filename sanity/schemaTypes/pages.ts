@@ -2,7 +2,7 @@ import { CogIcon } from "@sanity/icons/Cog";
 import { HomeIcon } from "@sanity/icons/Home";
 import { TrolleyIcon } from "@sanity/icons/Trolley";
 import { UserIcon } from "@sanity/icons/User";
-import { defineField, defineType } from "sanity";
+import { defineArrayMember, defineField, defineType } from "sanity";
 import { photos } from "./blocks";
 
 /** Home (documento único «home»): las dos fotos de portada. El menú sale solo de las colecciones y fragancias. */
@@ -47,7 +47,7 @@ export const settings = defineType({
 
 /**
  * Envío y entrega (documento único «shipping»), en el orden de la misma pantalla de Shopify: el plazo
- * de entrega, el paquete y la dirección de recogida (lib/shipping.ts).
+ * de entrega, las cajas (los «Paquetes» de Shopify) y la dirección de recogida (lib/shipping.ts).
  */
 export const shipping = defineType({
   name: "shipping",
@@ -56,7 +56,6 @@ export const shipping = defineType({
   type: "document",
   fieldsets: [
     { name: "time", title: "Estimación de entrega", options: { columns: 2 } },
-    { name: "box", title: "Paquete", options: { columns: 2 } },
     { name: "sender", title: "Dirección de recogida", options: { columns: 2 } },
   ],
   fields: [
@@ -64,13 +63,15 @@ export const shipping = defineType({
     // la mensajería (lo da Packlink).
     defineField({ name: "prepDays", title: "Días para preparar el pedido", type: "number", fieldset: "time", initialValue: 2, validation: (r) => r.required().integer().min(0) }),
 
-    // El envío se calcula con esta caja, el peso de las velas y el de la caja; si el pedido lleva más
-    // velas de las que caben, con las cajas que hagan falta.
-    defineField({ name: "boxLength", title: "Largo (cm)", type: "number", fieldset: "box", validation: (r) => r.required().positive() }),
-    defineField({ name: "boxWidth", title: "Ancho (cm)", type: "number", fieldset: "box", validation: (r) => r.required().positive() }),
-    defineField({ name: "boxHeight", title: "Alto (cm)", type: "number", fieldset: "box", validation: (r) => r.required().positive() }),
-    defineField({ name: "boxWeight", title: "Peso de la caja vacía (g)", type: "number", fieldset: "box", validation: (r) => r.required().min(0) }),
-    defineField({ name: "perBox", title: "Velas por caja", type: "number", fieldset: "box", validation: (r) => r.required().integer().min(1) }),
+    // Las cajas que usa Aina. Para cada pedido se coge la más pequeña en la que caben todas las velas
+    // (si no caben ni en la más grande, las que hagan falta), con el peso de las velas más el de la caja.
+    defineField({
+      name: "boxes",
+      title: "Cajas",
+      type: "array",
+      of: [defineArrayMember({ type: "shippingBox" })],
+      validation: (r) => r.required().min(1),
+    }),
 
     // Para crear los envíos en Packlink PRO desde el panel (/admin, «Crear envío en Packlink»).
     defineField({ name: "senderName", title: "Nombre", type: "string", fieldset: "sender", validation: (r) => r.required() }),
@@ -82,4 +83,27 @@ export const shipping = defineType({
     defineField({ name: "senderEmail", title: "Correo", type: "string", fieldset: "sender", validation: (r) => r.required().email() }),
   ],
   preview: { prepare: () => ({ title: "Envío y entrega" }) },
+});
+
+/** Una caja de envío: medidas, peso vacía y cuántas velas caben. */
+export const shippingBox = defineType({
+  name: "shippingBox",
+  title: "Caja",
+  type: "object",
+  fieldsets: [{ name: "size", title: "Medidas", options: { columns: 3 } }],
+  fields: [
+    defineField({ name: "name", title: "Nombre", type: "string" }),
+    defineField({ name: "length", title: "Largo (cm)", type: "number", fieldset: "size", validation: (r) => r.required().positive() }),
+    defineField({ name: "width", title: "Ancho (cm)", type: "number", fieldset: "size", validation: (r) => r.required().positive() }),
+    defineField({ name: "height", title: "Alto (cm)", type: "number", fieldset: "size", validation: (r) => r.required().positive() }),
+    defineField({ name: "weight", title: "Peso de la caja vacía (g)", type: "number", validation: (r) => r.required().min(0) }),
+    defineField({ name: "capacity", title: "Velas que caben", type: "number", validation: (r) => r.required().integer().min(1) }),
+  ],
+  preview: {
+    select: { name: "name", l: "length", w: "width", h: "height", n: "capacity" },
+    prepare: ({ name, l, w, h, n }) => ({
+      title: name || (l && w && h ? `${l} × ${w} × ${h} cm` : "Caja"),
+      subtitle: [name && l && w && h ? `${l} × ${w} × ${h} cm` : "", n ? `hasta ${n} ${n === 1 ? "vela" : "velas"}` : ""].filter(Boolean).join(" · "),
+    }),
+  },
 });
