@@ -40,14 +40,19 @@ export function paymentBlock(i: { totalCents: number; number: number }) {
   );
 }
 
-const note = (text: string) => (text.trim() ? section(p(escapeHtml(text.trim()).replace(/\n/g, "<br>"))) : "");
+// Mensaje de Aina desde el panel: centrado, como el texto de arriba del correo.
+const note = (text: string) => (text.trim() ? section(p(escapeHtml(text.trim()).replace(/\n/g, "<br>"), "text-align:center;")) : "");
 
 /** Texto de arriba con el total y cómo pagar (confirmación de la solicitud y reenvío desde el panel). */
 export const payIntro = (totalCents: number) =>
-  `To confirm your order, please pay ${formatPrice(totalCents)} by Bizum or PayPal (details below) and reply to this email once it is done. We will then prepare your order and send you the tracking number.`;
+  `To confirm your order, please pay ${formatPrice(totalCents)} by Bizum or PayPal (details below). We will then prepare your order and send you the tracking number.`;
 
 export async function sendCustomerEmail(i: Inquiry, kind: CustomerEmail, message = "") {
-  const shipTo = columns([{ title: "Shipping address", lines: addressLines(i, "en") }]);
+  // Como en la confirmación de la solicitud: dirección de envío y contacto.
+  const shipTo = columns([
+    { title: "Shipping address", lines: addressLines(i, "en") },
+    { title: "Contact", lines: [i.email, i.phone] },
+  ]);
   const items = itemsTable(await linesOf(i), i.subtotalCents, i.shippingCents, totals);
   let subject: string;
   let title: string;

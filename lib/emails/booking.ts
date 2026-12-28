@@ -86,7 +86,7 @@ export async function sendCustomerBooking(s: Sent) {
   const method = s.paymentMethod;
   if (s.priceCents > 0 && method) {
     if (method === "bizum") {
-      intro = `Thank you. To confirm your place, please pay ${formatPrice(s.priceCents)} by Bizum (details below) and reply to this email once it is done.`;
+      intro = `Thank you. To confirm your place, please pay ${formatPrice(s.priceCents)} by Bizum (details below).`;
       pay = section(heading("How to pay") + table([["Amount", formatPrice(s.priceCents)], ["Bizum", bizum], ["Payment concept", concept]]));
     } else if (method === "paypal") {
       intro = `Thank you. To confirm your place, please pay ${formatPrice(s.priceCents)} by PayPal: reply to this email and we will send you a payment request.`;

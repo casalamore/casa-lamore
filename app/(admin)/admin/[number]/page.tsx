@@ -68,42 +68,47 @@ const sentTag = (i: Inquiry, kind: CustomerEmail) =>
 /** Los tres pasos: pedir el pago, pago recibido y enviada. Cada uno manda su correo al cliente. */
 function Steps({ i }: { i: Inquiry }) {
   const bizum = bizumNumber();
+  // «Datos de pago» solo sale si no se pudo calcular el envío al pedir (lo normal es que el total y
+  // cómo pagar ya le lleguen con la confirmación): así Aina pone el envío y se los manda.
+  const askPayment = !i.notified.includes("payment_request");
+  const n = (step: number) => (askPayment ? step : step - 1);
   return (
     <>
-      <Card title="1 · Datos de pago" aside={sentTag(i, "payment_request")}>
-        <form action={sendPaymentRequest.bind(null, i.id)}>
-          {/* Con el correo ya enviado, todo el paso queda en gris y sin poder cambiarse. */}
-          <fieldset disabled={i.notified.includes("payment_request")} className="grid gap-4 disabled:opacity-70">
-            <p className={ui.muted}>
-              {i.notified.includes("payment_request")
-                ? "Ya le llegaron con la confirmación de la solicitud."
-                : "No se pudo calcular el envío al hacer la solicitud: pon el precio y envíale los datos de pago."}
-            </p>
-            {!bizum && <p className="text-[13px] text-[#b45309]">Falta PAYMENT_BIZUM en las variables: Bizum no saldrá en el correo.</p>}
-            <label className="grid max-w-[200px] gap-1.5">
-              <span className={ui.label}>Envío (€)</span>
-              <input name="shipping" required inputMode="decimal" defaultValue={euros(i.shippingCents)} placeholder="6,50" className={ui.input} />
-            </label>
-            <Message />
-            <div>
-              <SubmitButton
-                done={i.notified.includes("payment_request") ? "Datos de pago enviados" : undefined}
-                confirm={{
-                  title: "¿Enviar los datos de pago?",
-                  message: (
-                    <>
-                      A {i.email} le llegará el total con el envío y cómo pagar (Bizum o PayPal).
-                    </>
-                  ),
-                  label: "Enviar correo",
-                }}
-              >
-                Enviar datos de pago
-              </SubmitButton>
-            </div>
-          </fieldset>
-        </form>
-      </Card>
+      {askPayment && (
+        <Card title="1 · Datos de pago" aside={sentTag(i, "payment_request")}>
+          <form action={sendPaymentRequest.bind(null, i.id)}>
+            {/* Con el correo ya enviado, todo el paso queda en gris y sin poder cambiarse. */}
+            <fieldset disabled={i.notified.includes("payment_request")} className="grid gap-4 disabled:opacity-70">
+              <p className={ui.muted}>
+                {i.notified.includes("payment_request")
+                  ? "Ya le llegaron con la confirmación de la solicitud."
+                  : "No se pudo calcular el envío al hacer la solicitud: pon el precio y envíale los datos de pago."}
+              </p>
+              {!bizum && <p className="text-[13px] text-[#b45309]">Falta PAYMENT_BIZUM en las variables: Bizum no saldrá en el correo.</p>}
+              <label className="grid max-w-[200px] gap-1.5">
+                <span className={ui.label}>Envío (€)</span>
+                <input name="shipping" required inputMode="decimal" defaultValue={euros(i.shippingCents)} placeholder="6,50" className={ui.input} />
+              </label>
+              <Message />
+              <div>
+                <SubmitButton
+                    confirm={{
+                    title: "¿Enviar los datos de pago?",
+                    message: (
+                      <>
+                        A {i.email} le llegará el total con el envío y cómo pagar (Bizum o PayPal).
+                      </>
+                    ),
+                    label: "Enviar correo",
+                  }}
+                >
+                  Enviar datos de pago
+                </SubmitButton>
+              </div>
+            </fieldset>
+          </form>
+        </Card>
+      )}
 
       {i.status === "awaiting_payment" && (
         <Card title="Solicitud de PayPal">
@@ -134,7 +139,7 @@ function Steps({ i }: { i: Inquiry }) {
         </Card>
       )}
 
-      <Card title="2 · Pago recibido" aside={sentTag(i, "paid")}>
+      <Card title={`${n(2)} · Pago recibido`} aside={sentTag(i, "paid")}>
         <form action={markPaid.bind(null, i.id)}>
           <fieldset disabled={i.notified.includes("paid")} className="grid gap-4 disabled:opacity-70">
             {i.paidAt && (
@@ -165,7 +170,7 @@ function Steps({ i }: { i: Inquiry }) {
         </form>
       </Card>
 
-      <Card title="3 · Enviada" aside={sentTag(i, "shipped")}>
+      <Card title={`${n(3)} · Enviada`} aside={sentTag(i, "shipped")}>
         <form action={markShipped.bind(null, i.id)}>
           <fieldset disabled={i.notified.includes("shipped")} className="grid gap-4 disabled:opacity-70">
             <div className="grid gap-4 sm:grid-cols-2">
