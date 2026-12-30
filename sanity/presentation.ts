@@ -11,5 +11,6 @@ export const resolve: PresentationPluginOptions["resolve"] = {
     { route: "/product/:slug", filter: `_type == "product" && slug.current == $slug` },
     { route: "/collection/:slug", filter: `_type == "collection" && slug.current == $slug` },
     { route: "/workshops/:slug", filter: `_type == "workshop" && slug.current == $slug` },
+    { route: "/fragrances/:slug", filter: `_type == "fragrance" && slug.current == $slug` },
   ]),
 };

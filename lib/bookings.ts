@@ -6,13 +6,19 @@ import type { BookingPayment } from "./content";
  * una persona. Importes en céntimos. La tabla se crea sola la primera vez (así no hay que pegar el
  * SQL en Neon, tampoco en la base de datos de Aina).
  */
-export type BookingStatus = "new" | "paid" | "cancelled";
+/**
+ * «pending»: con tarjeta, esperando el pago en Stripe (no sale en el panel ni cuenta como plaza; si se
+ * paga, pasa a «paid»; si vuelve atrás sin pagar, se borra). «new»: en efectivo, sin pagar aún.
+ */
+export type BookingStatus = "pending" | "new" | "paid" | "cancelled";
 export const BOOKING_STATUSES: BookingStatus[] = ["new", "paid", "cancelled"];
 
 export type BookingAnswer = { question: string; answer: string };
 
 export type NewBooking = {
   requestKey: string;
+  /** Id del workshop en Sanity (las reservas de antes no lo tienen: se buscan por la URL). */
+  workshopId: string | null;
   workshopSlug: string;
   workshopTitle: string;
   workshopDate: string | null;
@@ -34,7 +40,7 @@ export type Booking = NewBooking & {
 };
 
 const COLUMNS = `id, number, request_key as "requestKey", created_at as "createdAt", status,
-  workshop_slug as "workshopSlug", workshop_title as "workshopTitle", to_char(workshop_date, 'YYYY-MM-DD') as "workshopDate",
+  workshop_id as "workshopId", workshop_slug as "workshopSlug", workshop_title as "workshopTitle", to_char(workshop_date, 'YYYY-MM-DD') as "workshopDate",
   name, email, phone, answers, payment_method as "paymentMethod", price_cents as "priceCents", paid_at as "paidAt", notes`;
 
 const SCHEMA = [
@@ -54,7 +60,8 @@ const SCHEMA = [
      request_key uuid not null unique,
      created_at timestamptz not null default now(),
      updated_at timestamptz not null default now(),
-     status text not null default 'new' check (status in ('new', 'paid', 'cancelled')),
+     status text not null default 'new' check (status in ('pending', 'new', 'paid', 'cancelled')),
+     workshop_id text,
      workshop_slug text not null,
      workshop_title text not null,
      workshop_date date,
@@ -62,12 +69,21 @@ const SCHEMA = [
      email text not null,
      phone text not null default '',
      answers jsonb not null default '[]',
-     payment_method text check (payment_method in ('bizum', 'cash', 'paypal')),
+     payment_method text check (payment_method in ('card', 'cash', 'bizum', 'paypal')),
      price_cents integer not null default 0 check (price_cents >= 0),
      paid_at timestamptz,
      notes text not null default ''
    )`,
   `create index if not exists workshop_bookings_workshop_idx on workshop_bookings (workshop_slug, created_at)`,
+];
+
+const UPGRADE = [
+  `alter table workshop_bookings drop constraint if exists workshop_bookings_status_check,
+     add constraint workshop_bookings_status_check check (status in ('pending', 'new', 'paid', 'cancelled'))`,
+  `alter table workshop_bookings drop constraint if exists workshop_bookings_payment_method_check,
+     add constraint workshop_bookings_payment_method_check check (payment_method in ('card', 'cash', 'bizum', 'paypal'))`,
+  // El id del workshop (para que un cambio de título o de URL en el Studio no las deje sueltas).
+  `alter table workshop_bookings add column if not exists workshop_id text`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -76,9 +92,13 @@ function ensureTable() {
   ready ??= (async () => {
     const sql = db();
     const [{ exists }] = (await sql.query(`select to_regclass('public.workshop_bookings') is not null as exists`)) as { exists: boolean }[];
-    if (exists) return;
-    // Lo mismo que db/003-reservas.sql, sentencia a sentencia.
-    for (const stmt of SCHEMA) await sql.query(stmt);
+    if (!exists) {
+      // Lo mismo que db/003-reservas.sql, sentencia a sentencia.
+      for (const stmt of SCHEMA) await sql.query(stmt);
+      return;
+    }
+    // Tablas de antes: admiten «pending» y «card», y tienen la columna del id del workshop.
+    for (const stmt of UPGRADE) await sql.query(stmt);
   })().catch((e) => {
     ready = null;
     throw e;
@@ -87,28 +107,44 @@ function ensureTable() {
 }
 
 /** Guarda una reserva y la devuelve con su número; si ya estaba (doble clic), devuelve la que había. */
-export async function createBooking(b: NewBooking): Promise<{ booking: Booking; isNew: boolean }> {
+export async function createBooking(b: NewBooking, status: "pending" | "new" = "new"): Promise<{ booking: Booking; isNew: boolean }> {
   await ensureTable();
   const sql = db();
   const inserted = (await sql.query(
-    `insert into workshop_bookings (request_key, workshop_slug, workshop_title, workshop_date, name, email, phone, answers, payment_method, price_cents)
-     values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
+    `insert into workshop_bookings (request_key, workshop_slug, workshop_title, workshop_date, name, email, phone, answers, payment_method, price_cents, status, workshop_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12)
      on conflict (request_key) do nothing
      returning ${COLUMNS}`,
-    [b.requestKey, b.workshopSlug, b.workshopTitle, b.workshopDate || null, b.name, b.email, b.phone, JSON.stringify(b.answers), b.paymentMethod, b.priceCents],
+    [b.requestKey, b.workshopSlug, b.workshopTitle, b.workshopDate || null, b.name, b.email, b.phone, JSON.stringify(b.answers), b.paymentMethod, b.priceCents, status, b.workshopId],
   )) as Booking[];
   if (inserted[0]) return { booking: inserted[0], isNew: true };
   const [existing] = (await sql.query(`select ${COLUMNS} from workshop_bookings where request_key = $1`, [b.requestKey])) as Booking[];
   return { booking: existing, isNew: false };
 }
 
-/** Reservas del panel: todas (o las de un workshop), por orden de llegada. */
-export async function listBookings(workshopSlug?: string): Promise<Booking[]> {
+/** Reservas del panel, por orden de llegada. Sin las de tarjeta sin pagar. */
+export async function listBookings(): Promise<Booking[]> {
   await ensureTable();
-  const sql = db();
-  return (await (workshopSlug
-    ? sql.query(`select ${COLUMNS} from workshop_bookings where workshop_slug = $1 order by created_at`, [workshopSlug])
-    : sql.query(`select ${COLUMNS} from workshop_bookings order by created_at`))) as Booking[];
+  return (await db().query(`select ${COLUMNS} from workshop_bookings where status <> 'pending' order by created_at`)) as Booking[];
+}
+
+/**
+ * El workshop de una reserva, tal como está ahora en el Studio: por su id, aunque luego le hayan
+ * cambiado el título o la URL. Las reservas de antes (sin id), por la URL que tenía al reservar.
+ */
+export function workshopOf<W extends { id: string; slug: string }>(b: Pick<Booking, "workshopId" | "workshopSlug">, workshops: W[]): W | null {
+  return (b.workshopId ? workshops.find((w) => w.id === b.workshopId) : workshops.find((w) => w.slug === b.workshopSlug)) ?? null;
+}
+
+/** En el panel (?workshop=…): la URL actual del workshop, o la guardada si ya no está en el Studio. */
+export const bookingKey = (b: Pick<Booking, "workshopId" | "workshopSlug">, workshops: { id: string; slug: string }[]) =>
+  workshopOf(b, workshops)?.slug ?? b.workshopSlug;
+
+/** Reservas de antes (sin id) que se han encontrado por la URL: se les guarda ya el id del workshop. */
+export async function linkBookingsToWorkshop(ids: string[], workshopId: string): Promise<void> {
+  if (!ids.length) return;
+  await ensureTable();
+  await db().query(`update workshop_bookings set workshop_id = $2 where id = any($1::uuid[]) and workshop_id is null`, [ids, workshopId]);
 }
 
 export async function getBooking(id: string): Promise<Booking | null> {

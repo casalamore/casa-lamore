@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
 import { stegaClean } from "next-sanity";
 import { previewClient, readToken, sanity } from "@/lib/sanity/client";
-import { collectionHref, productHref, workshopHref, type MenuData } from "@/lib/navigation";
+import { collectionHref, fragranceHref, productHref, workshopHref, type MenuData } from "@/lib/navigation";
 import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/image";
 
 /*
@@ -13,7 +13,14 @@ import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/im
  */
 
 export type { Photo };
-export type Collection = { slug: string; name: string; href: string };
+export type Collection = {
+  slug: string;
+  name: string;
+  href: string;
+  /** Foto de portada (o, si no tiene, la del primer producto) y cuántos productos tiene. */
+  cover: Photo | null;
+  count: number;
+};
 export type Product = {
   slug: string;
   /** Colección (su URL) y su nombre. */
@@ -38,7 +45,20 @@ export type Product = {
   /** Fotos de la ficha. */
   photos: Photo[];
 };
-export type Fragrance = { id: string; number: string; season: string; name: string; photo: Photo | null };
+export type Fragrance = {
+  id: string;
+  /** Su URL (la del Studio o, si no tiene, la del aroma: «Lavender» → lavender) y su página. */
+  slug: string;
+  href: string;
+  number: string;
+  season: string;
+  name: string;
+  photo: Photo | null;
+  /** Texto de su página: un párrafo por línea en blanco. */
+  description: string[];
+  /** Todas sus fotos: la principal y las demás. */
+  photos: Photo[];
+};
 /**
  * Un trozo del contenido de un workshop (texto enriquecido del Studio): texto; fotos (las que Aina pone
  * seguidas van juntas, de dos en dos) o galería.
@@ -48,6 +68,8 @@ export type WorkshopBlock =
   | { _type: "photos"; _key: string; photos: Photo[] }
   | { _type: "gallery"; _key: string; photos: Photo[] };
 export type Workshop = {
+  /** Id del documento en Sanity: no cambia aunque cambien el título o la URL (las reservas lo guardan). */
+  id: string;
   slug: string;
   href: string;
   title: string;
@@ -61,8 +83,9 @@ export type Workshop = {
   booking: WorkshopBooking;
 };
 /** Formas de pago de una reserva de workshop. */
-export type BookingPayment = "bizum" | "cash" | "paypal";
-const BOOKING_PAYMENTS: BookingPayment[] = ["bizum", "cash", "paypal"];
+/** Formas de pago de una reserva: tarjeta (Stripe) o efectivo; Bizum y PayPal, solo en reservas antiguas. */
+export type BookingPayment = "card" | "cash" | "bizum" | "paypal";
+const BOOKING_PAYMENTS: BookingPayment[] = ["card", "cash"];
 /** Pregunta propia del formulario de reserva (además de nombre, email y teléfono). */
 export type BookingQuestion = { key: string; label: string; kind: "short" | "long" | "single" | "multi"; options: string[]; other: boolean; required: boolean };
 /** Reserva de un workshop («Book a place»): datos del Studio. */
@@ -99,7 +122,7 @@ export const twoDigits = (index: number) => String(index + 1).padStart(2, "0");
 const IMAGE = `{ _key, crop, hotspot, asset->{ _id, url, metadata { dimensions { width, height }, lqip } } }`;
 
 type Raw = {
-  collections: { name: string; slug: string }[];
+  collections: { name: string; slug: string; cover: SanityImage | null }[];
   products: {
     name: string;
     slug: string;
@@ -113,8 +136,9 @@ type Raw = {
     details: { title?: string | null; text?: string | null }[] | null;
     photos: SanityImage[] | null;
   }[];
-  fragrances: { _id: string; season: string | null; name: string | null; photo: SanityImage | null }[];
+  fragrances: { _id: string; season: string | null; name: string | null; slug: string | null; photo: SanityImage | null; description: string | null; photos: SanityImage[] | null }[];
   workshops: {
+    _id: string;
     title: string;
     slug: string;
     date: string | null;
@@ -160,14 +184,14 @@ async function getRaw(): Promise<Raw> {
   // Vista previa del Studio (modo borrador): Next.js no guarda nada en caché y se leen los borradores.
   const preview = (await draftMode()).isEnabled && !!readToken;
   return (preview ? previewClient() : sanity).fetch<Raw>(`{
-    "collections": *[_type == "collection" && defined(slug.current)] | order(orderRank) { name, "slug": slug.current },
+    "collections": *[_type == "collection" && defined(slug.current)] | order(orderRank) { name, "slug": slug.current, "cover": cover${IMAGE} },
     "products": *[_type == "product" && defined(slug.current) && defined(collection)] | order(orderRank) {
       name, "slug": slug.current, "collection": collection->slug.current, "collectionName": collection->name,
       summary, description, price, scent, weight, details[] { title, text }, "photos": photos[]${IMAGE}
     },
-    "fragrances": *[_type == "fragrance"] | order(orderRank) { _id, season, name, "photo": photo${IMAGE} },
+    "fragrances": *[_type == "fragrance"] | order(orderRank) { _id, season, name, "slug": slug.current, "photo": photo${IMAGE}, description, "photos": photos[]${IMAGE} },
     "workshops": *[_type == "workshop" && defined(slug.current)] | order(date desc) {
-      title, "slug": slug.current, date, "cover": cover${IMAGE}, "text": pt::text(content),
+      _id, title, "slug": slug.current, date, "cover": cover${IMAGE}, "text": pt::text(content),
       content[] { ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _key, _type, "photos": photos[]${IMAGE} } },
       bookingOpen, time, endTime, place, address, price, payments, questions[] { _key, label, kind, options, other, required }
     },
@@ -179,6 +203,16 @@ async function getRaw(): Promise<Raw> {
 }
 
 /** Párrafos de un texto del Studio (separados por una línea en blanco). */
+/** «Lavanda & Bergamota» → «lavanda-bergamota» (URL de una fragancia sin URL en el Studio). */
+const slugify = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
 const paragraphs = (text: string | null | undefined) =>
   (text ?? "")
     .split(/\n\s*\n/)
@@ -206,7 +240,7 @@ const monthYear = (date: string | null) => {
 /** Todo lo del Studio, ya listo para la web. */
 async function getSite() {
   const raw = await getRaw();
-  const collections: Collection[] = raw.collections.map((c) => ({ slug: c.slug, name: c.name, href: collectionHref(c.slug) }));
+  const collections: Collection[] = raw.collections.map((c) => ({ slug: c.slug, name: c.name, href: collectionHref(c.slug), cover: toPhoto(c.cover, c.name), count: 0 }));
   const order = new Map(collections.map((c, i) => [c.slug, i]));
   const products: Product[] = raw.products
     .filter((p) => p.collection && order.has(p.collection))
@@ -230,14 +264,30 @@ async function getSite() {
     })
     // Por colección (en el orden de las colecciones) y, dentro, en su orden.
     .sort((a, b) => order.get(a.collection)! - order.get(b.collection)!);
-  const fragrances: Fragrance[] = raw.fragrances.map((f, i) => ({
-    id: f._id,
-    number: twoDigits(i),
-    season: f.season ?? "",
-    name: f.name ?? "",
-    photo: toPhoto(f.photo, [f.season, f.name].filter(Boolean).join(" · ")),
-  }));
+  // Colecciones: sin portada, la foto del primer producto; y cuántos productos tiene cada una.
+  for (const c of collections) {
+    const own = products.filter((p) => p.collection === c.slug);
+    c.count = own.length;
+    c.cover ??= own[0]?.image ?? null;
+  }
+  const fragrances: Fragrance[] = raw.fragrances.map((f, i) => {
+    const alt = [f.season, f.name].filter(Boolean).join(" · ");
+    const main = toPhoto(f.photo, alt);
+    const slug = f.slug || slugify(f.name ?? "") || f._id;
+    return {
+      id: f._id,
+      slug,
+      href: fragranceHref(slug),
+      number: twoDigits(i),
+      season: f.season ?? "",
+      name: f.name ?? "",
+      photo: main,
+      description: paragraphs(f.description),
+      photos: [...(main ? [main] : []), ...toPhotos(f.photos, alt)],
+    };
+  });
   const workshops: Workshop[] = raw.workshops.map((w) => ({
+    id: w._id.replace(/^drafts\./, ""),
     slug: w.slug,
     href: workshopHref(w.slug),
     title: w.title,
@@ -348,6 +398,7 @@ export const getCollection = async (slug: string) => (await getCollections()).fi
 export const getProducts = async () => (await getSite()).products;
 export const productsOf = async (collection: string) => (await getProducts()).filter((p) => p.collection === collection);
 export const getFragrances = async () => (await getSite()).fragrances;
+export const getFragrance = async (slug: string) => (await getFragrances()).find((f) => f.slug === slug) ?? null;
 export const getWorkshops = async () => (await getSite()).workshops;
 export const getWorkshop = async (slug: string) => (await getWorkshops()).find((w) => w.slug === slug) ?? null;
 export const getHome = async () => (await getSite()).home;
@@ -360,12 +411,12 @@ export async function getMenuData(): Promise<MenuData> {
   const site = await getSite();
   return {
     collections: site.collections.map(({ slug, name }) => ({ slug, name })),
-    fragrances: site.fragrances.map(({ id, season, name }) => ({ id, season, name })),
+    fragrances: site.fragrances.map(({ id, season, name, href }) => ({ id, season, name, href })),
     contact: { email: site.settings.email, instagram: site.settings.instagram, place: site.settings.place },
   };
 }
 
-/** Un producto que se puede pedir (carrito, envío y solicitudes), o null. */
+/** Un producto que se puede comprar (carrito, envío y pago), o null. */
 export const findSellable = async (slug: string) => (await getProducts()).find((p) => p.slug === slug) ?? null;
 
 /** Un producto y su número dentro de su colección (01, 02…), o null si no existe. */

@@ -1,12 +1,15 @@
-import { createBooking, type BookingAnswer, type NewBooking } from "@/lib/bookings";
+import { createBooking, deleteBooking, type BookingAnswer, type NewBooking } from "@/lib/bookings";
 import { getWorkshop, type BookingPayment } from "@/lib/content";
-import { sendCustomerBooking, sendShopBooking } from "@/lib/emails/booking";
+import { dayLabel, sendCustomerBooking, sendShopBooking } from "@/lib/emails/booking";
+import { siteUrl } from "@/lib/seo";
+import { stripe, stripeEnabled, vatRateId } from "@/lib/stripe";
 
 /**
  * «Book a place» de un workshop: comprueba los datos con lo que hay en el Studio (que el workshop
  * exista y tenga las reservas abiertas, las preguntas obligatorias contestadas y opciones que
- * existen), guarda la reserva en Neon y envía los correos a Aina y a quien
- * reserva. Si Neon falla, los correos salen igualmente (el de Aina lo avisa).
+ * existen) y guarda la reserva en Neon. En efectivo, envía ya los correos a Aina y a quien reserva (si
+ * Neon falla, salen igualmente: el de Aina lo avisa). Con tarjeta, abre el pago en Stripe Checkout y
+ * los correos salen al pagar (app/api/stripe/webhook).
  *
  * Contra robots, como el carrito: campo trampa («website»), 3 s mínimo desde que se abrió el
  * formulario y como mucho 5 reservas por hora y dirección IP.
@@ -87,6 +90,7 @@ export async function POST(request: Request) {
 
   const data: NewBooking = {
     requestKey,
+    workshopId: workshop.id,
     workshopSlug: workshop.slug,
     workshopTitle: workshop.title,
     workshopDate: workshop.date || null,
@@ -97,6 +101,51 @@ export async function POST(request: Request) {
     paymentMethod,
     priceCents: b.priceCents,
   };
+
+  // Con tarjeta (y si tiene precio): la reserva se guarda «pendiente» y se paga en Stripe Checkout. Al
+  // pagar, /api/stripe/webhook la marca como pagada y manda los correos; si vuelve atrás, se borra.
+  if (paymentMethod === "card" && b.priceCents > 0) {
+    if (!stripeEnabled()) return fail(503, "Card payment is not available right now. Please choose another option.");
+    let booking;
+    try {
+      booking = (await createBooking(data, "pending")).booking;
+    } catch (e) {
+      console.error("[reserva] No se ha podido guardar:", e);
+      return fail(502, "Your booking could not be saved. Please try again in a few minutes.");
+    }
+    if (booking.status !== "pending") return Response.json({ ok: true, number: booking.number });
+    try {
+      const site = siteUrl();
+      const session = await stripe().checkout.sessions.create({
+        mode: "payment",
+        locale: "en",
+        currency: "eur",
+        customer_email: email,
+        line_items: [
+          {
+            quantity: 1,
+            tax_rates: [await vatRateId()],
+            price_data: {
+              currency: "eur",
+              unit_amount: b.priceCents,
+              product_data: { name: `Workshop: ${workshop.title}`, description: dayLabel(workshop.date) || undefined },
+            },
+          },
+        ],
+        expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
+        client_reference_id: String(booking.number),
+        metadata: { kind: "booking", booking_id: booking.id, booking_number: String(booking.number), workshop: workshop.slug },
+        payment_intent_data: { description: `Casa Lamore · Workshop booking ${booking.number}`, metadata: { booking_number: String(booking.number) } },
+        success_url: `${site}/thank-you?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${site}/api/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
+      });
+      return Response.json({ ok: true, url: session.url });
+    } catch (e) {
+      console.error("[reserva] Stripe no ha creado el pago:", e);
+      await deleteBooking(booking.id).catch(() => null);
+      return fail(502, "The payment could not be started. Please try again in a few minutes.");
+    }
+  }
 
   let number: number | null = null;
   let isNew = true;
@@ -118,10 +167,4 @@ export async function POST(request: Request) {
   const [shopOk] = await Promise.all([sendShopBooking(sent, saved), sendCustomerBooking(sent)]);
   if (!saved && !shopOk) return fail(502, "Your booking could not be sent. Please try again in a few minutes.");
   return Response.json({ ok: true, number });
-}
-
-/** «Saturday 20 December 2026» (la fecha del workshop, para los correos). */
-function dayLabel(date: string) {
-  if (!date) return "";
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }

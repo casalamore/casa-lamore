@@ -9,14 +9,17 @@ const nextConfig: NextConfig = {
     // Página 404 propia (app/global-not-found.tsx): la web y el Studio tienen cada uno su <html>.
     globalNotFound: true,
   },
-  // El panel, el Studio y el carrito, fuera de Google (sin nombrarlos en robots.txt).
+  // El panel y el Studio, fuera de Google (sin nombrarlos en robots.txt).
   async headers() {
     const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
     return [
       { source: "/admin/:path*", headers: noindex },
       { source: "/studio/:path*", headers: noindex },
-      { source: "/carrito", headers: noindex },
     ];
+  },
+  // La antigua página con todas las velas ya no existe: a las colecciones.
+  async redirects() {
+    return [{ source: "/collection", destination: "/collections", permanent: true }];
   },
   turbopack: {
     rules: {

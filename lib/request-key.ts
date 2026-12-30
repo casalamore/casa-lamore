@@ -1,4 +1,4 @@
-/** Identificador único de una solicitud o reserva (crypto.randomUUID no existe fuera de https ni localhost). */
+/** Identificador único de una reserva (crypto.randomUUID no existe fuera de https ni localhost). */
 export function newKey() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));

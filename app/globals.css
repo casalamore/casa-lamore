@@ -146,9 +146,9 @@
   }
 }
 /* Rebote e inercia normales del navegador en toda la web, menos en las páginas de productos en fila
-   (colecciones): ahí el scroll vertical se para en seco. */
-html.site:has([data-product-row]),
-html.site:has([data-product-row]) body {
+   (colecciones): ahí el scroll vertical se para en seco (components/NoBounce.tsx). */
+html.site[data-no-bounce],
+html.site[data-no-bounce] body {
   overscroll-behavior-y: none;
 }
 html.site body {

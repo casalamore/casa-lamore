@@ -42,7 +42,8 @@ export function itemsTable(
   lines: EmailLine[],
   subtotalCents: number,
   shippingCents: number | null,
-  t: { subtotal: string; shipping: string; pending: string; total: string },
+  t: { subtotal: string; shipping: string; pending: string; total: string; discount?: string },
+  discountCents = 0,
 ) {
   const rows = lines
     .map((l, n) => {
@@ -58,12 +59,13 @@ export function itemsTable(
   <td style="padding:4px 0;${extra}">${muted(escapeHtml(label))}</td>
   <td align="right" style="padding:4px 0;text-align:right;white-space:nowrap;${extra}">${p(escapeHtml(value))}</td>
 </tr>`;
-  const total = shippingCents == null ? t.pending : formatPrice(subtotalCents + shippingCents);
+  const total = shippingCents == null ? t.pending : formatPrice(subtotalCents + shippingCents - discountCents);
   return section(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:${LINE};margin-top:4px;">
   <tr><td colspan="2" style="padding:12px 0 0;"></td></tr>
   ${row(t.subtotal, formatPrice(subtotalCents))}
   ${row(t.shipping, shippingCents == null ? t.pending : formatPrice(shippingCents))}
+  ${discountCents ? row(t.discount ?? "Discount", `−${formatPrice(discountCents)}`) : ""}
   ${row(t.total, total, "padding-top:12px;")}
 </table>`);
 }

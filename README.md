@@ -1,6 +1,6 @@
 # Casa Lamore
 
-Web de [Casa Lamore](https://casalamoree.com), la tienda de velas de Aina. Funciona como expositor con carrito: el cliente elige las velas, pone sus datos y manda una **solicitud** («Inquiry»). Aina cobra a mano por Bizum o PayPal y lo gestiona todo desde el panel `/admin`. También tiene las **reservas de los workshops** («Book a place»).
+Web de [Casa Lamore](https://casalamoreee.com), la tienda de velas de Aina. El cliente elige las velas, ve el envío en el carrito y paga con **Stripe Checkout**, como en Cousas. Aina gestiona los pedidos en el panel `/admin`. También tiene las **reservas de los workshops** («Book a place»), que se pagan con tarjeta al reservar o en efectivo el día.
 
 Hecha por [Elvis Fabricio](https://www.elvisfabricio.com).
 
@@ -8,7 +8,8 @@ Hecha por [Elvis Fabricio](https://www.elvisfabricio.com).
 
 - **Next.js 16** (App Router, Cache Components) + React 19 + Tailwind CSS 4, en **Vercel**.
 - **Sanity** (Studio en `/studio`) para el contenido: productos, colecciones, fragancias, workshops, páginas, envío y ajustes.
-- **Neon** (Postgres) para las solicitudes y las reservas.
+- **Stripe** para los pagos: los pedidos se guardan en Stripe (no hay base de datos de pedidos).
+- **Neon** (Postgres) para las reservas de los workshops.
 - **Resend** para los correos.
 - **Packlink PRO** para el precio del envío y para crear los envíos desde el panel.
 
@@ -24,7 +25,7 @@ npm run dev
 - Studio: http://localhost:3000/studio
 - Panel: http://localhost:3000/admin
 
-Para comprobar la conexión con Neon: `node --env-file=.env.local scripts/probar-neon.mjs`.
+Para probar los pagos en local, con la [Stripe CLI](https://docs.stripe.com/stripe-cli): `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
 ## Estructura
 
@@ -32,11 +33,11 @@ Para comprobar la conexión con Neon: `node --env-file=.env.local scripts/probar
 app/
   (site)/        La web: home, colecciones, producto, fragancias, workshops, about, carrito y cookies
   (studio)/      Sanity Studio (/studio)
-  (admin)/admin/ Panel de Aina: pedidos (solicitudes), reservas y exportar a CSV
-  api/           inquiry (solicitud), booking (reserva), shipping (precio del envío),
-                 revalidate (aviso de Sanity) y draft-mode (vista previa del Studio)
+  (admin)/admin/ Panel de Aina: pedidos (leídos de Stripe), reservas y exportar a CSV
+  api/           checkout (pago del carrito), stripe/webhook (aviso de Stripe al pagar), booking (reserva),
+                 shipping (precio del envío), revalidate (aviso de Sanity) y draft-mode (vista previa)
 components/      Componentes de la web (y components/admin/, los del panel)
-lib/             Contenido de Sanity, solicitudes y reservas (Neon), envío (Packlink), correos, panel…
+lib/             Contenido de Sanity, pedidos (Stripe), reservas (Neon), envío (Packlink), correos, panel…
 sanity/          Esquemas y menú del Studio
 db/              SQL de las tablas de Neon (referencia; las columnas y tablas nuevas se crean solas)
 public/          boot.js (zoom de los campos en iPhone), logo y logo de los correos
@@ -50,15 +51,17 @@ public/          boot.js (zoom de los campos en iPhone), logo y logo de los corr
 - Al publicar en el Studio, el webhook de Sanity avisa a `/api/revalidate` y la web se actualiza al momento. En local lo hace `lib/sanity/dev-listener.ts`.
 - La vista previa del Studio («Vista previa») usa el modo borrador de Next.js con `SANITY_API_READ_TOKEN`.
 
-### Solicitudes (carrito)
+### Pedidos (carrito y Stripe)
 
 1. El carrito se guarda en el navegador. Al poner país y código postal, `/api/shipping` calcula el envío con Packlink.
-2. Al enviar, `/api/inquiry` comprueba los precios, guarda la solicitud en Neon con un número aleatorio de 5 cifras y manda dos correos: el aviso a Aina y la confirmación al cliente, con el total y cómo pagar.
-3. En el panel, Aina sigue tres pasos. Cada paso manda su correo al cliente y, una vez enviado, queda bloqueado:
-   - datos de pago;
-   - pago recibido;
-   - enviada, con el seguimiento.
-4. Con «Crear envío en Packlink» se crea el envío como borrador en Packlink PRO. Aina lo paga y descarga la etiqueta allí.
+2. «Checkout» llama a `/api/checkout`, que vuelve a comprobar los precios y el envío y abre el pago en Stripe Checkout. Allí el cliente pone su dirección, su correo y su teléfono.
+3. Al pagar, Stripe avisa a `/api/stripe/webhook`:
+   - el pedido queda como «Por enviar»;
+   - se crea el envío en Packlink PRO como borrador, con el mismo servicio que vio el cliente;
+   - salen los correos: «Nuevo pedido» a Aina y «Thank you for your order» al cliente.
+4. En el panel, Aina pone el seguimiento en «Enviado» y le llega el correo al cliente. También puede reembolsar, cancelar o borrar un pedido del panel.
+
+En local, los avisos de Stripe llegan con la Stripe CLI: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 
 ### Envío (Packlink PRO)
 
@@ -81,8 +84,9 @@ Se configura en el Studio, en «Envío y entrega», y se calcula en `lib/shippin
   - formas de pago;
   - preguntas del formulario.
 - Cada reserva es de una persona.
-- `/api/booking` guarda la reserva en Neon y manda el aviso a Aina y la confirmación con cómo pagar.
-- En el panel, en «Reservas», Aina puede marcar como pagada, cancelar, restaurar y exportar a CSV.
+- **Efectivo:** `/api/booking` guarda la reserva en Neon y manda el aviso a Aina y la confirmación (con el evento para el calendario).
+- **Tarjeta:** la reserva se guarda «pendiente» y se paga en Stripe Checkout; al pagar, el webhook la marca como pagada y manda los correos. Si vuelve atrás sin pagar, se borra.
+- En el panel, en «Reservas», Aina puede marcar como pagadas las de efectivo, cancelar, restaurar, borrar y exportar a CSV.
 
 ### Panel (`/admin`)
 
@@ -95,7 +99,8 @@ Se configura en el Studio, en «Envío y entrega», y se calcula en `lib/shippin
 - Las variables de `.env.example` tienen que estar también en Vercel. Después de cambiarlas, hay que volver a publicar.
 - Para usar el Studio publicado (`/studio`) y su vista previa, la dirección de la web tiene que estar en Sanity → API → CORS origins, con «Allow credentials», y `SANITY_API_READ_TOKEN` en Vercel.
 - **Al conectar el dominio:**
-  1. Poner `SITE_URL=https://casalamoree.com`.
-  2. Cambiar la URL del webhook de Sanity a `https://casalamoree.com/api/revalidate`.
+  1. Poner `SITE_URL=https://casalamoreee.com`.
+  2. Cambiar la URL del webhook de Sanity a `https://casalamoreee.com/api/revalidate`.
   3. Añadir el dominio en Sanity → API → CORS origins.
   4. Verificar el dominio en Resend y usarlo en `EMAIL_FROM`.
+  5. En Stripe, crear el webhook a `https://casalamoreee.com/api/stripe/webhook` y poner su secreto en `STRIPE_WEBHOOK_SECRET`.

@@ -12,7 +12,7 @@ import { newKey } from "@/lib/request-key";
 const RED = "var(--color-error)";
 const control = "w-full bg-transparent pb-[4.5px] pt-[6px] text-[13px] leading-[16px] text-black outline-none lg:text-caption";
 const OTHER = "__other";
-const PAYMENT_LABEL: Record<BookingPayment, string> = { bizum: "Bizum", cash: "Cash", paypal: "PayPal" };
+const PAYMENT_LABEL: Record<BookingPayment, string> = { card: "Card (pay now)", cash: "Cash, on the day", bizum: "Bizum", paypal: "PayPal" };
 
 export function BookingForm({
   workshop,
@@ -79,9 +79,16 @@ export function BookingForm({
     }
     setSending(true);
     setError("");
+    let leaving = false;
     try {
       const res = await fetch("/api/booking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
+      // Con tarjeta: al pago de Stripe (al volver, «Thank you» o, sin pagar, otra vez aquí).
+      if (res.ok && data.url) {
+        leaving = true;
+        window.location.assign(data.url);
+        return;
+      }
       if (res.ok) {
         // El «gracias» ocupa lo mismo que el formulario, para que no se mueva lo de arriba.
         setSent({ number: data.number ?? null, email: payload.email, height: formRef.current?.offsetHeight ?? 0 });
@@ -93,7 +100,7 @@ export function BookingForm({
     } catch {
       setError("Your booking could not be sent. Please check your connection and try again.");
     } finally {
-      setSending(false);
+      if (!leaving) setSending(false);
     }
   }
 
@@ -101,7 +108,7 @@ export function BookingForm({
     return (
       <div style={{ minHeight: sent.height }} className="grid content-start justify-items-center gap-[14px] text-center font-sans text-caption">
         <p className="font-serif text-body">Thank you{sent.number ? `, booking No. ${sent.number}` : ""}</p>
-        <p>We have sent the details{priceCents > 0 && payment && payment !== "cash" ? " and how to pay" : ""} to {sent.email}.</p>
+        <p>We have sent the details to {sent.email}.</p>
       </div>
     );
   }

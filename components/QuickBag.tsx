@@ -4,17 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { BagCheckout } from "@/components/BagCheckout";
 import { BagLine, thumb } from "@/components/BagLine";
 import { QUICK_BAG_EVENT, QUICK_BAG_TOGGLE, useBag } from "@/lib/bag-store";
-import { formatPrice } from "@/lib/format";
 import { reducedMotion } from "@/lib/motion";
 import { useCloseOnLeave } from "@/lib/use-close-on-leave";
 
 /**
  * Carrito rápido: se abre al añadir un producto, a la derecha y a toda la altura (en móvil, a todo
  * el ancho), con el mismo fondo crema al 95 % que el desplegable de «Explore the collection», por
- * debajo de la cabecera. Arriba los productos y abajo del todo el subtotal y «Checkout». Lleva los productos, el subtotal y «Checkout» (texto
- * subrayado), que lleva a la página del carrito. Al añadir se va solo a los 2 segundos (no mientras
+ * debajo de la cabecera. Arriba los productos y abajo del todo el envío (país y código postal), el
+ * subtotal, el total y «Checkout», que lleva al pago de Stripe (components/BagCheckout.tsx), como en
+ * Cousas. Al añadir se va solo a los 2 segundos (no mientras
  * el ratón está encima o se está usando) o al sacar el ratón del panel. Pulsando «Carrito» de la
  * cabecera se abre y se queda abierto hasta volver a pulsarlo (o la X en móvil), pulsar fuera, Esc,
  * cambiar de página o vaciarlo.
@@ -139,7 +140,6 @@ export function QuickBag() {
   }, [open]);
 
   if (!open) return null;
-  const subtotal = items.reduce((n, i) => n + i.priceCents * i.quantity, 0);
   return createPortal(
     <div
       ref={panel}
@@ -173,7 +173,7 @@ export function QuickBag() {
         // Vacío: el aviso y «Continue shopping» (a todos los productos), centrados.
         <div className="grid flex-1 place-content-center justify-items-center gap-[24px] px-[var(--margin)] pb-[var(--header-h)] text-center">
           <p>Your bag is currently empty</p>
-          <Link href="/collection" className="cta">
+          <Link href="/collections" className="cta">
             Continue shopping
           </Link>
         </div>
@@ -187,13 +187,9 @@ export function QuickBag() {
           </ul>
           <div className="px-[var(--margin)] pb-[calc(var(--margin)*2+env(safe-area-inset-bottom))] lg:pb-[calc(var(--margin)+env(safe-area-inset-bottom))]">
             {/* Mismo espacio bajo la línea que encima: 20 px, el del último producto. */}
-        <div className="flex justify-between pt-[20px] uppercase">
-              <span>Subtotal</span>
-              <span>{formatPrice(subtotal)}</span>
+            <div className="pt-[20px]">
+              <BagCheckout items={items} />
             </div>
-            <Link href="/carrito" className="cta mt-[26px] block text-center">
-              Checkout
-            </Link>
           </div>
         </>
       )}

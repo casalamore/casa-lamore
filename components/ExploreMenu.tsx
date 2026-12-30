@@ -12,8 +12,9 @@ import { NavLink } from "./NavLink";
 
 /**
  * «Explore the collection» de la cabecera (escritorio): al pulsarlo se abre, a pantalla completa y
- * debajo de la cabecera, el menú de colecciones en negro sobre el crema al 95 %. Se cierra al
- * pulsarlo otra vez, al pulsar en el fondo, con Esc o al ir a otra página. Mientras está abierto, la cabecera va en negro (globals.css).
+ * debajo de la cabecera, el menú de colecciones en negro sobre el crema al 92 %. Se cierra al
+ * pulsarlo otra vez, al pulsar en el fondo, con Esc o al ir a otra página: al pulsar un enlace del menú
+ * sigue abierto hasta que la página nueva ya está cargada, y entonces se funde. Mientras está abierto, la cabecera va en negro (globals.css).
  */
 export function ExploreMenu({ href, label, className, menu }: { href: string; label: string; className?: string; menu: MenuData }) {
   const [open, setOpen] = useState(false);
@@ -28,11 +29,14 @@ export function ExploreMenu({ href, label, className, menu }: { href: string; la
   const link = useRef<HTMLAnchorElement>(null);
   const pathname = usePathname();
   const [shownOn, setShownOn] = useState(pathname);
-  // Al cambiar de página, cerrado.
+  // Al cambiar de página (ya cargada), se funde y se quita.
   if (shownOn !== pathname) {
     setShownOn(pathname);
-    setOpen(false);
-    setClosing(false);
+    if (open && !reducedMotion()) setClosing(true);
+    else {
+      setOpen(false);
+      setClosing(false);
+    }
   }
 
   useEffect(() => {
@@ -68,7 +72,7 @@ export function ExploreMenu({ href, label, className, menu }: { href: string; la
       {open &&
         createPortal(
           <div
-            className={`fixed inset-0 z-20 bg-cream/95 ${closing ? "animate-fade-out" : "motion-safe:animate-fade-in"}`}
+            className={`fixed inset-0 z-20 bg-cream/92 ${closing ? "animate-fade-out" : "motion-safe:animate-fade-in"}`}
             onClick={(e) => e.target === e.currentTarget && close()}
             onAnimationEnd={(e) => {
               if (closing && e.target === e.currentTarget) {
@@ -78,7 +82,7 @@ export function ExploreMenu({ href, label, className, menu }: { href: string; la
             }}
           >
             <div className="w-max px-[var(--margin)] pt-[var(--page-top)]">
-              <CollectionsMenu tone="dark" collections={menu.collections} fragrances={menu.fragrances} onNavigate={() => setOpen(false)} />
+              <CollectionsMenu tone="dark" collections={menu.collections} fragrances={menu.fragrances} onNavigate={(to) => to === pathname && close()} />
             </div>
           </div>,
           document.body,

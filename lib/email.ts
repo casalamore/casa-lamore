@@ -54,12 +54,12 @@ export async function sendEmail(msg: {
   return true;
 }
 
-/** Correo de la tienda (SHOP_EMAIL): a quien llegan las solicitudes. */
+/** Correo de la tienda (SHOP_EMAIL): a quien llegan los pedidos y las reservas. */
 export const shopEmail = () => process.env.SHOP_EMAIL?.trim() || null;
 
-/** Copia oculta de los avisos a la tienda (INQUIRIES_BCC, uno o varios separados por comas). */
+/** Copia oculta de los avisos a la tienda (SHOP_BCC, uno o varios separados por comas). */
 export const shopBcc = () =>
-  (process.env.INQUIRIES_BCC ?? "")
+  (process.env.SHOP_BCC ?? process.env.INQUIRIES_BCC ?? "")
     .split(",")
     .map((e) => e.trim())
     .filter(Boolean);

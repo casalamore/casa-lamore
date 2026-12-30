@@ -21,6 +21,7 @@
     "react-dom": "19.3.1",
     "sanity": "^7.1.0",
     "sanity-plugin-media": "^7.1.2",
+    "stripe": "^23.4.0",
     "styled-components": "^6.7.0"
   },
   "devDependencies": {

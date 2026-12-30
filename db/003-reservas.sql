@@ -18,7 +18,9 @@ create table if not exists workshop_bookings (
   request_key     uuid not null unique,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
-  status          text not null default 'new' check (status in ('new', 'paid', 'cancelled')),
+  status          text not null default 'new' check (status in ('pending', 'new', 'paid', 'cancelled')),
+  -- Id del workshop en Sanity: no cambia aunque cambien el título o la URL.
+  workshop_id     text,
   workshop_slug   text not null,
   workshop_title  text not null,
   workshop_date   date,
@@ -27,7 +29,7 @@ create table if not exists workshop_bookings (
   phone           text not null default '',
   -- Respuestas a las preguntas del workshop, tal como estaban al reservar: [{ question, answer }]
   answers         jsonb not null default '[]',
-  payment_method  text check (payment_method in ('bizum', 'cash', 'paypal')),
+  payment_method  text check (payment_method in ('card', 'cash', 'bizum', 'paypal')),
   price_cents     integer not null default 0 check (price_cents >= 0),
   paid_at         timestamptz,
   notes           text not null default ''

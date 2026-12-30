@@ -5,11 +5,7 @@ import { MAX_QUANTITY, setQuantity, type BagItem } from "@/lib/bag-store";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/navigation";
 
-/**
- * Un producto del carrito: foto, nombre, precio, unidades (− +) y «Remove». En la página del carrito y
- * en el rápido. `compact`: en escritorio, foto y separación más pequeñas (página del carrito, para que
- * quepan más productos en la pantalla).
- */
+/** Un producto del carrito lateral: foto, nombre, precio, unidades (− +) y «Remove». */
 /**
  * Miniatura de la foto: de Sanity, ya pequeña (3:4, a 3× para pantallas retina) y no la original, que
  * pesa mucho y tardaba en pintarse (el carrito rápido parpadeaba al abrirse).
@@ -17,10 +13,10 @@ import { productHref } from "@/lib/navigation";
 export const thumb = (src: string) =>
   src.startsWith("https://cdn.sanity.io/") ? `${src}${src.includes("?") ? "&" : "?"}w=240&h=320&fit=crop&auto=format` : src;
 
-export function BagLine({ item, compact = false }: { item: BagItem; compact?: boolean }) {
-  const photo = `aspect-[3/4] w-[80px] ${compact ? "lg:w-[60px]" : ""}`;
+export function BagLine({ item }: { item: BagItem }) {
+  const photo = "aspect-[3/4] w-[80px]";
   return (
-    <li className={`flex gap-[15px] border-b-[0.5px] border-black py-[20px] first:pt-0 ${compact ? "last:pb-[26px] lg:py-[16px] lg:last:pb-[23px]" : ""}`}>
+    <li className="flex gap-[15px] border-b-[0.5px] border-black py-[20px] first:pt-0">
       <Link href={productHref(item.slug)} className="shrink-0">
         {item.image ? (
           // <img> normal, sin carga diferida (la de next/image hacía que la foto apareciera un instante

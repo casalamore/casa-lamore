@@ -17,7 +17,7 @@ export async function Header() {
         <MobileMenu links={NAV_LEFT} menu={menu} />
         <nav aria-label="Main" className="hidden whitespace-nowrap lg:flex lg:gap-[26px] xl:gap-[52px]">
           {NAV_LEFT.map((l) =>
-            l.href === "/collection" ? (
+            l.href === "/collections" ? (
               <ExploreMenu key={l.href} href={l.href} label={l.label} className="xl:mr-[10px]" menu={menu} />
             ) : (
               <NavLink key={l.href} href={l.href}>

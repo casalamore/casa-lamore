@@ -9,18 +9,23 @@ import { readFlash } from "@/lib/admin/flash";
 import { date } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/session";
 import { formatPrice } from "@/lib/format";
-import { listInquiries, STATUSES, type InquiryStatus } from "@/lib/inquiries";
+import { listOrders, type OrderStatus } from "@/lib/orders";
+import { stripeEnabled } from "@/lib/stripe";
 
-export const metadata: Metadata = { title: "Solicitudes" };
+export const metadata: Metadata = { title: "Pedidos" };
 
-async function Inquiries({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
+const TABS: OrderStatus[] = ["paid", "shipped", "cancelled", "refunded"];
+
+async function Orders({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   await requireAdmin();
   const params = await searchParams;
-  const status = STATUSES.includes(params.estado as InquiryStatus) ? (params.estado as InquiryStatus) : null;
-  const all = await listInquiries();
-  const shown = status ? all.filter((i) => i.status === status) : all;
+  const status = TABS.includes(params.estado as OrderStatus) ? (params.estado as OrderStatus) : null;
+  const after = typeof params.despues === "string" ? params.despues : undefined;
   const flash = await readFlash();
-  const tabs: { key: InquiryStatus | null; label: string }[] = [{ key: null, label: "Todas" }, ...STATUSES.map((s) => ({ key: s, label: STATUS_LABEL[s] }))];
+  if (!stripeEnabled()) return <p className={`${ui.card} ${ui.muted} px-5 py-12 text-center`}>Falta STRIPE_SECRET_KEY en las variables: sin ella no se pueden leer los pedidos.</p>;
+  const { rows, next } = await listOrders(after);
+  const shown = status ? rows.filter((o) => o.status === status) : rows;
+  const tabs: { key: OrderStatus | null; label: string }[] = [{ key: null, label: "Todos" }, ...TABS.map((s) => ({ key: s, label: STATUS_LABEL[s] }))];
 
   return (
     <>
@@ -29,7 +34,7 @@ async function Inquiries({ searchParams }: { searchParams: PageProps<"/admin">["
         <nav className="flex flex-wrap gap-2">
           {tabs.map((t) => {
             const active = t.key === status;
-            const count = t.key ? all.filter((i) => i.status === t.key).length : all.length;
+            const count = t.key ? rows.filter((o) => o.status === t.key).length : rows.length;
             return (
               <Link
                 key={t.label}
@@ -44,52 +49,57 @@ async function Inquiries({ searchParams }: { searchParams: PageProps<"/admin">["
             );
           })}
         </nav>
-        {/* CSV de las solicitudes que se ven (para Excel o Numbers). */}
-        <a href={`/admin/export${status ? `?estado=${status}` : ""}`} className={ui.btnSecondary}>
+        {/* CSV de los pedidos (para Excel o Numbers): una descarga, no una página (por eso <a>). */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/admin/export" className={ui.btnSecondary}>
           Descargar CSV
         </a>
       </div>
 
       <div className={`${ui.card} overflow-hidden`}>
         {shown.length === 0 ? (
-          <p className={`${ui.muted} px-5 py-12 text-center`}>No hay solicitudes{status ? ` en «${STATUS_LABEL[status]}»` : " todavía"}.</p>
+          <p className={`${ui.muted} px-5 py-12 text-center`}>No hay pedidos{status ? ` en «${STATUS_LABEL[status]}»` : " todavía"}.</p>
         ) : (
           <ul>
-            {shown.map((i) => (
-              <li key={i.id} className="border-b border-[#efefef] last:border-b-0">
-                <Link href={`/admin/${i.number}`} className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-[#f7f7f7] sm:grid-cols-[70px_110px_1fr_auto_120px] sm:items-center">
-                  <span className="font-semibold tabular-nums">nº {i.number}</span>
-                  <span className={`text-right text-[13px] sm:order-last ${ui.muted}`}>{date(i.createdAt)}</span>
+            {shown.map((o) => (
+              <li key={o.id} className="border-b border-[#efefef] last:border-b-0">
+                <Link href={`/admin/${o.id}`} className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-[#f7f7f7] sm:grid-cols-[70px_110px_1fr_auto_120px] sm:items-center">
+                  <span className="font-semibold tabular-nums">nº {o.number}</span>
+                  <span className={`text-right text-[13px] sm:order-last ${ui.muted}`}>{date(o.date)}</span>
                   <span>
-                    <StatusBadge status={i.status} />
+                    <StatusBadge status={o.status} />
                   </span>
                   <span className="truncate max-sm:col-span-2">
-                    {i.name}
-                    <span className={`ml-2 text-[13px] ${ui.muted}`}>{i.email}</span>
+                    {o.name}
+                    <span className={`ml-2 text-[13px] ${ui.muted}`}>{o.summary}</span>
                   </span>
-                  <span className="font-medium tabular-nums max-sm:col-span-2 sm:text-right">
-                    {formatPrice(i.totalCents)}
-                    {i.shippingCents == null && <span className={`ml-1 text-[12px] font-normal ${ui.muted}`}>+ envío</span>}
-                  </span>
+                  <span className="font-medium tabular-nums max-sm:col-span-2 sm:text-right">{formatPrice(o.totalCents)}</span>
                 </Link>
               </li>
             ))}
           </ul>
         )}
       </div>
+      {next && (
+        <div className="mt-4 text-center">
+          <Link href={`/admin?despues=${next}${status ? `&estado=${status}` : ""}`} className={ui.btnSecondary}>
+            Pedidos más antiguos
+          </Link>
+        </div>
+      )}
     </>
   );
 }
 
-/** Panel: las solicitudes de la Bag, de la más reciente a la más antigua. Clic: su ficha. */
-export default function InquiriesPage({ searchParams }: PageProps<"/admin">) {
+/** Panel: los pedidos pagados en Stripe, del más reciente al más antiguo. Clic: su ficha. */
+export default function OrdersPage({ searchParams }: PageProps<"/admin">) {
   return (
     <>
       <AdminHeader current="orders" />
       <main className={`${ui.page} py-6 sm:py-8`}>
-        <h1 className="sr-only">Solicitudes</h1>
-        <Suspense fallback={<div className={`${ui.card} ${ui.muted} px-5 py-12 text-center`}>Cargando solicitudes…</div>}>
-          <Inquiries searchParams={searchParams} />
+        <h1 className="sr-only">Pedidos</h1>
+        <Suspense fallback={<div className={`${ui.card} ${ui.muted} px-5 py-12 text-center`}>Cargando pedidos…</div>}>
+          <Orders searchParams={searchParams} />
         </Suspense>
       </main>
     </>

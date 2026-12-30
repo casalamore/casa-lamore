@@ -61,3 +61,15 @@ export function sized(photo: Photo | null, width: number): Photo | null {
 /** Varias fotos (las que no tienen archivo se quitan). */
 export const toPhotos = (imgs: (SanityImage | null)[] | null | undefined, fallbackAlt = "") =>
   (imgs ?? []).map((i) => toPhoto(i, fallbackAlt)).filter((p): p is Photo => p !== null);
+
+/**
+ * Miniatura recortada a 3:4, como en la web, en JPG (para Stripe y los correos: no todos aceptan WebP
+ * ni recortan la foto), por su centro de interés. Fotos que no son de Sanity: tal cual.
+ */
+export function cropThumb(photo: Photo | null | undefined, width: number, height: number): string | null {
+  if (!photo) return null;
+  if (!photo.src.startsWith("https://cdn.sanity.io/")) return /^https:\/\//.test(photo.src) ? photo.src : null;
+  const [x, y] = photo.focal.split(" ").map((v) => (parseFloat(v) / 100).toFixed(2));
+  const sep = photo.src.includes("?") ? "&" : "?";
+  return `${photo.src}${sep}w=${width}&h=${height}&fit=crop&crop=focalpoint&fp-x=${x}&fp-y=${y}&fm=jpg&q=85`;
+}

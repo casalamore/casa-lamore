@@ -95,13 +95,12 @@ export const workshop = defineType({
       of: [defineArrayMember({ type: "string" })],
       options: {
         list: [
-          { title: "Bizum", value: "bizum" },
-          { title: "Efectivo", value: "cash" },
-          { title: "PayPal", value: "paypal" },
+          { title: "Tarjeta (se paga al reservar, con Stripe)", value: "card" },
+          { title: "Efectivo (el día del workshop)", value: "cash" },
         ],
         layout: "grid",
       },
-      initialValue: ["bizum", "cash"],
+      initialValue: ["card", "cash"],
       group: "booking",
     }),
     defineField({

@@ -4,15 +4,16 @@ import { escapeHtml, sendEmail, shopBcc, shopEmail } from "@/lib/email";
 import { calendarEvent } from "./calendar";
 import { formatPrice } from "@/lib/format";
 import { columns, heading, layout, muted, p, section } from "./layout";
-import { bizumNumber } from "./status";
 
-const PAYMENT_ES: Record<BookingPayment, string> = { bizum: "Bizum", cash: "Efectivo", paypal: "PayPal" };
-const PAYMENT_EN: Record<BookingPayment, string> = { bizum: "Bizum", cash: "Cash", paypal: "PayPal" };
+const PAYMENT_ES: Record<BookingPayment, string> = { card: "Tarjeta (pagado)", cash: "Efectivo (el día del workshop)", bizum: "Bizum", paypal: "PayPal" };
+const PAYMENT_EN: Record<BookingPayment, string> = { card: "Card (paid)", cash: "Cash, on the day", bizum: "Bizum", paypal: "PayPal" };
 
 /**
  * Correos de una reserva de workshop: el aviso a Aina (en español, con todas las respuestas; al
  * responder, va directo a quien reserva) y la confirmación a quien reserva (en inglés como la web),
- * con la fecha, el lugar y cómo pagar según lo que eligió.
+ * con la fecha, el lugar, cómo paga (con tarjeta ya está pagado; en efectivo, el día) y el evento para
+ * su calendario. En efectivo salen al reservar (app/api/booking); con tarjeta, al pagar
+ * (app/api/stripe/webhook).
  */
 type Sent = NewBooking & { number: number | null; dateLabel: string; booking: WorkshopBooking };
 
@@ -26,6 +27,12 @@ const table = (rows: [string, string][]) =>
     .filter(([, v]) => v)
     .map(([l, v]) => row(l, v))
     .join("")}</table>`;
+
+/** «Saturday 20 December 2026» (la fecha del workshop, para los correos y el pago). */
+export function dayLabel(date: string | null) {
+  if (!date) return "";
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
 
 /** «domingo, 20 de diciembre» (para el correo de Aina, en español). */
 const dayEs = (date: string | null) =>
@@ -78,28 +85,16 @@ export async function sendShopBooking(s: Sent, saved: boolean) {
   });
 }
 
-/** Confirmación a quien reserva, con cómo pagar. */
+/** Confirmación a quien reserva. */
 export async function sendCustomerBooking(s: Sent) {
-  const bizum = bizumNumber();
-  const concept = s.number ? `Workshop No. ${s.number}` : s.workshopTitle;
   let intro = "Thank you, your place is booked. Here are the details.";
-  let pay = "";
-  const method = s.paymentMethod;
-  if (s.priceCents > 0 && method) {
-    if (method === "bizum") {
-      intro = `Thank you. To confirm your place, please pay ${formatPrice(s.priceCents)} by Bizum (details below).`;
-      pay = section(heading("How to pay") + table([["Amount", formatPrice(s.priceCents)], ["Bizum", bizum], ["Payment concept", concept]]));
-    } else if (method === "paypal") {
-      intro = `Thank you. To confirm your place, please pay ${formatPrice(s.priceCents)} by PayPal: reply to this email and we will send you a payment request.`;
-    } else {
-      intro = `Thank you, your place is booked. You will pay ${formatPrice(s.priceCents)} in cash on the day.`;
-    }
-  }
+  if (s.priceCents > 0 && s.paymentMethod === "card") intro = "Thank you, we have received your payment and your place is booked.";
+  else if (s.priceCents > 0 && s.paymentMethod === "cash") intro = `Thank you, your place is booked. You will pay ${formatPrice(s.priceCents)} in cash on the day.`;
   // El evento para su calendario (adjunto .ics), si el workshop tiene fecha.
   const b = s.booking;
   const ics = s.workshopDate
     ? calendarEvent({
-        uid: `workshop-${s.workshopSlug}-${s.number ?? s.requestKey}@casalamoree.com`,
+        uid: `workshop-${s.workshopSlug}-${s.number ?? s.requestKey}@casalamoreee.com`,
         date: s.workshopDate,
         start: b.time,
         end: b.endTime,
@@ -121,7 +116,6 @@ export async function sendCustomerBooking(s: Sent) {
       preheader: intro,
       content:
         details(s, "en") +
-        pay +
         columns([
           { title: "Your details", lines: [s.name, s.email, s.phone] },
           ...(s.paymentMethod ? [{ title: "Payment", lines: [PAYMENT_EN[s.paymentMethod]] }] : []),

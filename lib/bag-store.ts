@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Carrito en el navegador, guardado en localStorage: añadir y quitar no llama al servidor.
- * Los precios de verdad los vuelve a leer el servidor al enviar la solicitud (app/api/inquiry).
+ * Los precios de verdad los vuelve a leer el servidor al pagar (app/api/checkout).
  */
 export type BagItem = { slug: string; name: string; priceCents: number; image: string; quantity: number };
 

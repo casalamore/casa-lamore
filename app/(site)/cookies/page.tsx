@@ -26,7 +26,7 @@ export default async function CookiesPage() {
 
         <Section title="No tracking cookies">
           <p>
-            Casa Lamore (casalamoree.com) does not use cookies to track you, analyse your visit or show you advertising. That is why
+            Casa Lamore (casalamoreee.com) does not use cookies to track you, analyse your visit or show you advertising. That is why
             you will not see a cookie banner on this website.
           </p>
         </Section>
@@ -41,23 +41,25 @@ export default async function CookiesPage() {
 
         <Section title="Strictly necessary cookies">
           <p>
-            A few technical cookies are only used in private areas that visitors do not access: the order panel, to keep Casa
-            Lamore signed in, and the preview used to edit the website&rsquo;s content. They are never set on the public pages.
+            When you click &ldquo;Checkout&rdquo;, a technical cookie remembers that payment for 35 minutes, so that it can be
+            closed if you start another one. Other technical cookies are only used in private areas that visitors do not access:
+            the order panel, to keep Casa Lamore signed in, and the preview used to edit the website&rsquo;s content.
           </p>
         </Section>
 
         <Section title="Third parties">
           <p>
             The website is hosted on Vercel and product photos are served by Sanity (cdn.sanity.io). Neither of them sets cookies
-            on this website. The fonts are served from this website itself, so no requests are made to Google or other font
+            on this website. Payments are made on Stripe&rsquo;s secure checkout page (checkout.stripe.com), which has its own
+            cookie policy. The fonts are served from this website itself, so no requests are made to Google or other font
             services.
           </p>
         </Section>
 
-        <Section title="Your inquiries">
+        <Section title="Your orders and bookings">
           <p>
-            When you send an inquiry, the details you enter (name, email, address, phone and message) are only used to reply to
-            you, arrange the payment and send your order.
+            The details you enter when you pay or book a workshop (name, email, address and phone) are only used to process your
+            order or booking, send it and contact you about it.
           </p>
         </Section>
 

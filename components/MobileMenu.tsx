@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ALL_PRODUCTS_HREF, collectionHref, FRAGRANCES_HREF, type MenuData, type NavLink } from "@/lib/navigation";
+import { COLLECTIONS_HREF, collectionHref, FRAGRANCES_HREF, type MenuData, type NavLink } from "@/lib/navigation";
 import { lockScroll } from "@/lib/scroll-lock";
 import { useCloseOnLeave } from "@/lib/use-close-on-leave";
 
@@ -13,7 +13,8 @@ import { useCloseOnLeave } from "@/lib/use-close-on-leave";
  * a que la página nueva haya cargado (cambia la dirección), y se cierra en ese momento; si el enlace
  * es a la página en la que ya se está, se cierra sin esperar.
  * «Explore the collection» despliega debajo las colecciones y las fragancias (como el desplegable de
- * escritorio); al cerrar el menú vuelve a quedar plegado.
+ * escritorio), con calma: el hueco se abre despacio y las líneas aparecen una a una, subiendo un poco;
+ * al cerrar el menú vuelve a quedar plegado.
  */
 export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -59,7 +60,7 @@ export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }
           </div>
           <nav aria-label="Main" className="grid gap-[26px] px-[var(--margin)] pb-[40px] pt-[48px] text-menu-sm">
             {links.map((l) =>
-              l.href === ALL_PRODUCTS_HREF ? (
+              l.href === COLLECTIONS_HREF ? (
                 <div key={l.href}>
                   <button type="button" aria-expanded={explore} aria-controls="mobile-explore" onClick={() => setExplore((o) => !o)} className="uppercase">
                     {l.label}
@@ -68,10 +69,10 @@ export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }
                   <div
                     id="mobile-explore"
                     inert={!explore}
-                    className={`grid transition-[grid-template-rows] duration-300 ease-out ${explore ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+                    className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none ${explore ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
                   >
                     <div className="overflow-hidden">
-                      <SubItems menu={menu} onNavigate={close} />
+                      <SubItems menu={menu} open={explore} onNavigate={close} />
                     </div>
                   </div>
                 </div>
@@ -97,22 +98,38 @@ export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }
   );
 }
 
-/** Colecciones y fragancias bajo «Explore the collection»: los títulos en gris y los nombres en palo seco. */
-function SubItems({ menu, onNavigate }: { menu: MenuData; onNavigate: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+/** Retraso de cada línea al desplegar (la 1ª, cuando el hueco ya empieza a abrirse). */
+const lineDelay = (i: number) => `${120 + i * 70}ms`;
+
+/**
+ * Colecciones y fragancias bajo «Explore the collection»: los títulos en gris y los nombres en palo seco.
+ * Al abrir, cada línea aparece después de la anterior (fundido y 6 px hacia arriba); al cerrar, todas a la vez.
+ */
+function SubItems({ menu, open, onNavigate }: { menu: MenuData; open: boolean; onNavigate: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+  let n = 0;
+  const line = () => {
+    const i = n++;
+    return {
+      className: `transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none ${open ? "translate-y-0 opacity-100" : "translate-y-[6px] opacity-0"}`,
+      style: { transitionDelay: open ? lineDelay(i) : "0ms" },
+    };
+  };
   const groups = [
-    { title: "Collections", href: ALL_PRODUCTS_HREF, items: menu.collections.map((c, i) => ({ key: c.slug, href: collectionHref(c.slug), label: `${String(i + 1).padStart(3, "0")}. ${c.name}` })) },
-    { title: "The fragrances", href: FRAGRANCES_HREF, items: menu.fragrances.map((f) => ({ key: f.id, href: FRAGRANCES_HREF, label: `${f.season} · ${f.name}` })) },
+    { title: "Collections", href: COLLECTIONS_HREF, items: menu.collections.map((c, i) => ({ key: c.slug, href: collectionHref(c.slug), label: `${String(i + 1).padStart(3, "0")}. ${c.name}` })) },
+    { title: "The fragrances", href: FRAGRANCES_HREF, items: menu.fragrances.map((f) => ({ key: f.id, href: f.href, label: `${f.season} · ${f.name}` })) },
   ].filter((g) => g.items.length);
   return (
     <div className="grid gap-[24px] pb-[12px] pt-[20px]">
       {groups.map((g) => (
         <div key={g.title}>
-          <Link href={g.href} onClick={onNavigate} className="eyebrow text-muted">
-            {g.title}
-          </Link>
+          <div {...line()}>
+            <Link href={g.href} onClick={onNavigate} className="eyebrow text-muted">
+              {g.title}
+            </Link>
+          </div>
           <ul className="mt-[12px] grid gap-[8px] font-sans text-[14px] uppercase leading-[18px]">
             {g.items.map((i) => (
-              <li key={i.key}>
+              <li key={i.key} {...line()}>
                 <Link href={i.href} onClick={onNavigate}>
                   {i.label}
                 </Link>

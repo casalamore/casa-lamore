@@ -9,29 +9,38 @@ import { removeBooking, setBookingStatus } from "@/lib/admin/booking-actions";
 import { readFlash } from "@/lib/admin/flash";
 import { date } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/session";
-import { listBookings, type Booking, type BookingStatus } from "@/lib/bookings";
+import { bookingKey, linkBookingsToWorkshop, listBookings, workshopOf, type Booking, type BookingStatus } from "@/lib/bookings";
 import { getWorkshops, type BookingPayment } from "@/lib/content";
 import { formatPrice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Reservas" };
 
 const STATUS: Record<BookingStatus, { label: string; tone: string }> = {
+  pending: { label: "Pago con tarjeta a medias", tone: "bg-[#efefef] text-[#525252]" },
   new: { label: "Sin pagar", tone: "bg-[#fff1e0] text-[#b45309]" },
   paid: { label: "Pagada", tone: "bg-[#d7f7c2] text-[#05690d]" },
   cancelled: { label: "Cancelada", tone: "bg-[#efefef] text-[#525252]" },
 };
-const PAYMENT: Record<BookingPayment, string> = { bizum: "Bizum", cash: "Efectivo", paypal: "PayPal" };
+const PAYMENT: Record<BookingPayment, string> = { card: "Tarjeta", cash: "Efectivo", bizum: "Bizum", paypal: "PayPal" };
 
 async function Bookings({ searchParams }: { searchParams: PageProps<"/admin/reservas">["searchParams"] }) {
   await requireAdmin();
   const [all, workshops, flash, params] = await Promise.all([listBookings(), getWorkshops(), readFlash(), searchParams]);
-  // Workshops: los del Studio con reservas o con las reservas abiertas, y los que ya no están en el
-  // Studio pero tienen reservas (con el título guardado en la reserva).
+  // Workshops: los del Studio con reservas o con las reservas abiertas (con su título de ahora, aunque
+  // lo hayan cambiado después de reservar), y los que ya no están en el Studio pero tienen reservas
+  // (con el título guardado en la reserva).
+  const keyOf = new Map(all.map((b) => [b.id, bookingKey(b, workshops)]));
   const counts = new Map<string, number>();
-  for (const b of all) if (b.status !== "cancelled") counts.set(b.workshopSlug, (counts.get(b.workshopSlug) ?? 0) + 1);
+  for (const b of all) if (b.status !== "cancelled") counts.set(keyOf.get(b.id)!, (counts.get(keyOf.get(b.id)!) ?? 0) + 1);
+  // Reservas de antes (sin el id del workshop) encontradas por la URL: se les guarda el id, para que
+  // un cambio de título o de URL más adelante no las deje sueltas.
+  await Promise.all(
+    workshops.map((w) => linkBookingsToWorkshop(all.filter((b) => !b.workshopId && b.workshopSlug === w.slug).map((b) => b.id), w.id)),
+  );
+  const orphans = all.filter((b) => !workshopOf(b, workshops));
   const list = [
-    ...workshops.filter((w) => w.booking.open || all.some((b) => b.workshopSlug === w.slug)).map((w) => ({ slug: w.slug, title: w.title, date: w.dateLabel, open: w.booking.open, inStudio: true })),
-    ...[...new Map(all.filter((b) => !workshops.some((w) => w.slug === b.workshopSlug)).map((b) => [b.workshopSlug, b])).values()].map((b) => ({
+    ...workshops.filter((w) => w.booking.open || all.some((b) => keyOf.get(b.id) === w.slug)).map((w) => ({ slug: w.slug, title: w.title, date: w.dateLabel, open: w.booking.open, inStudio: true })),
+    ...[...new Map(orphans.map((b) => [b.workshopSlug, b])).values()].map((b) => ({
       slug: b.workshopSlug,
       title: b.workshopTitle,
       date: b.workshopDate ?? "",
@@ -40,7 +49,7 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/admin/rese
     })),
   ];
   const selected = list.find((w) => w.slug === params.workshop) ?? list[0];
-  const shown = selected ? all.filter((b) => b.workshopSlug === selected.slug) : [];
+  const shown = selected ? all.filter((b) => keyOf.get(b.id) === selected.slug) : [];
 
   return (
     <>

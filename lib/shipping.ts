@@ -1,6 +1,6 @@
 import { normalizeZip, validZip } from "@/lib/postcodes";
 import { getProducts, getShippingSettings, type Box } from "@/lib/content";
-import type { Inquiry } from "@/lib/inquiries";
+import type { OrderView } from "@/lib/orders";
 
 /**
  * Envío con Packlink PRO: el precio a domicilio más barato para el destino y el paquete del carrito.
@@ -121,7 +121,7 @@ export async function getShippingQuote(country: string, zip: string, parcels: Pa
 }
 
 /* ----------------------------------------------------------------------------------------------
-   Envío de una solicitud en Packlink PRO (botón del panel)
+   Envío de un pedido en Packlink PRO (al pagar, o con el botón del panel si falló)
    ---------------------------------------------------------------------------------------------- */
 
 /** Nombre completo → nombre y apellidos (Packlink los pide por separado). */
@@ -131,47 +131,47 @@ function splitName(full: string) {
 }
 
 /**
- * Crea el envío de una solicitud como borrador en Packlink PRO (Envíos → «Pendientes»), con la
- * dirección de recogida de «Envío y entrega», la del cliente, las cajas calculadas como en el carrito y el
- * servicio a domicilio más barato (el del precio del carrito). Allí Aina lo revisa, paga y descarga la
- * etiqueta. Devuelve la referencia del envío
- * (p. ej. «ES2026PRO0000123456»).
+ * Crea el envío de un pedido como borrador en Packlink PRO (Envíos → «Pendientes»), con la dirección
+ * de recogida de «Envío y entrega», la del cliente, la caja calculada como en el carrito y el mismo
+ * servicio con el que se calculó el precio. Allí Aina lo revisa, paga y descarga la etiqueta.
+ * Devuelve la referencia del envío (p. ej. «ES2026PRO0000123456»).
  */
-export async function createPacklinkDraft(i: Inquiry): Promise<string> {
+export async function createPacklinkDraft(o: OrderView): Promise<string> {
   const key = process.env.PACKLINK_API_KEY;
   if (!key) throw new Error("Falta PACKLINK_API_KEY.");
   const { sender } = await getShippingSettings();
   if (!sender) throw new Error("Falta la dirección de recogida (Studio → Envío y entrega → «Dirección de recogida»).");
-  const parcels = await bagPackage(i.items.map((it) => ({ slug: it.productId, quantity: it.quantity })));
-  if (!parcels) throw new Error("La solicitud no tiene productos que existan en la web.");
-  const { name, surname } = splitName(i.name);
-  // El servicio: el que se guardó al pedir (el del precio que vio el cliente). En solicitudes
-  // antiguas, sin él, el envío a domicilio más barato de ahora.
+  const a = o.address;
+  if (!a) throw new Error("El pedido no tiene dirección de envío.");
+  const parcels = await bagPackage(o.itemKeys.split(",").map((k) => ({ slug: k.split(":")[0], quantity: Number(k.split(":")[1]) || 1 })));
+  if (!parcels) throw new Error("El pedido no tiene productos que existan en la web.");
+  const { name, surname } = splitName(a.name || o.name);
+  // El servicio: el del precio que vio el cliente; si no estuviera, el más barato de ahora.
   const serviceId =
-    i.packlinkService ||
-    (await getShippingQuote(i.country, i.postalCode, parcels).catch((e) => {
+    o.packlinkService ||
+    (await getShippingQuote(a.country, a.postalCode, parcels).catch((e) => {
       console.warn("[packlink] Sin servicio para el borrador:", e);
       return null;
     }))?.serviceId ||
     "";
   const body = {
-    shipment_custom_reference: String(i.number),
+    shipment_custom_reference: o.number,
     source: "casa-lamore-web",
     from: sender,
     to: {
       name,
       surname,
-      street1: [i.addressLine1, i.addressLine2].filter(Boolean).join(", "),
-      zip_code: i.postalCode,
-      city: i.city,
-      state: i.region,
-      country: i.country,
-      phone: i.phone,
-      email: i.email,
+      street1: [a.line1, a.line2].filter(Boolean).join(", "),
+      zip_code: a.postalCode,
+      city: a.city,
+      state: a.state,
+      country: a.country,
+      phone: o.phone,
+      email: o.email,
     },
     packages: parcels.map((p) => ({ weight: p.weightKg, ...p.box })),
     content: "Velas artesanales",
-    contentvalue: i.subtotalCents / 100,
+    contentvalue: o.subtotalCents / 100,
     ...(serviceId ? { service_id: Number(serviceId) || serviceId } : {}),
   };
   const res = await fetch(`${API}/shipments`, {

@@ -2,18 +2,10 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { sendCustomerEmail } from "@/lib/emails/status";
+import { sendCustomerOrder, type CustomerEmail } from "@/lib/emails/orders";
+import { getOrder, updateOrderMeta, type OrderView } from "@/lib/orders";
 import { createPacklinkDraft } from "@/lib/shipping";
-import {
-  deleteInquiryById,
-  getInquiry,
-  PAYMENT_METHODS,
-  updateInquiry,
-  type CustomerEmail,
-  type Inquiry,
-  type InquiryPatch,
-  type PaymentMethod,
-} from "@/lib/inquiries";
+import { stripe } from "@/lib/stripe";
 import { setFlash } from "./flash";
 import { checkPassword, endSession, requireAdmin, startSession } from "./session";
 
@@ -55,135 +47,114 @@ export async function logout() {
 }
 
 /* ----------------------------------------------------------------------------------------------
-   Solicitudes
+   Pedidos (en Stripe: el estado, el seguimiento y la nota van en los metadatos del pago)
    ---------------------------------------------------------------------------------------------- */
 
 const field = (form: FormData, name: string, max = 300) => String(form.get(name) ?? "").trim().slice(0, max);
 
-async function load(id: string): Promise<Inquiry> {
+async function load(id: string): Promise<OrderView> {
   await requireAdmin();
-  const inquiry = await getInquiry(id);
-  if (!inquiry) throw new Error("No se encuentra la solicitud.");
-  return inquiry;
+  const order = await getOrder(id);
+  if (!order) throw new Error("No se encuentra el pedido.");
+  return order;
 }
 
 // Vuelta a la ficha con un aviso (en una cookie: al recargar no vuelve a salir).
-async function back(i: Inquiry, text: string, error = false): Promise<never> {
+async function back(o: OrderView, text: string, error = false): Promise<never> {
   await setFlash(text, error);
-  redirect(`/admin/${i.number}`);
+  redirect(`/admin/${o.id}`);
 }
 
-/** Cambia la solicitud y manda el correo al cliente; el aviso dice si ha salido. */
-async function updateAndEmail(i: Inquiry, patch: InquiryPatch, kind: CustomerEmail, message: string, done: string) {
-  const updated = await updateInquiry(i.id, patch);
-  const sent = await sendCustomerEmail(updated, kind, message);
-  if (sent) await updateInquiry(i.id, {}, kind);
-  await back(
-    i,
-    sent ? `${done} Correo enviado a ${i.email}.` : `${done} Pero el correo no ha salido: revisa Resend e inténtalo otra vez.`,
-    !sent,
-  );
-}
-
-/** Euros escritos a mano («5», «5,90», «5.90») → céntimos, o null si no es un importe. */
-function cents(value: string) {
-  const v = value.replace(/\s|€/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(v)) return null;
-  return Math.round(Number(v) * 100);
-}
-
-/** 1) «Enviar datos de pago»: guarda el envío y manda el total y cómo pagar (ya van en la confirmación; esto los reenvía). */
-export async function sendPaymentRequest(id: string, form: FormData) {
-  const i = await load(id);
-  const shipping = cents(field(form, "shipping", 20));
-  if (shipping === null) await back(i, "Escribe el precio del envío (por ejemplo 6,50).", true);
-  await updateAndEmail(
-    i,
-    { shipping_cents: shipping, status: i.status === "new" ? "awaiting_payment" : i.status },
-    "payment_request",
-    field(form, "message", 2000),
-    "Datos de pago enviados.",
-  );
-}
-
-/** 2) «Marcar como pagada»: guarda cómo ha pagado y, si se marca, manda «Payment received». */
-export async function markPaid(id: string, form: FormData) {
-  const i = await load(id);
-  const method = field(form, "method", 20) as PaymentMethod;
-  if (!PAYMENT_METHODS.includes(method)) await back(i, "Elige cómo ha pagado.", true);
-  const patch: InquiryPatch = { payment_method: method, paid_at: i.paidAt ? new Date(i.paidAt) : new Date() };
-  if (i.status === "new" || i.status === "awaiting_payment") patch.status = "paid";
-  if (form.get("notify") !== "on") {
-    await updateInquiry(i.id, patch);
-    await back(i, "Marcada como pagada (sin correo al cliente).");
+/** Cambia el estado y, si se marca, manda su correo al cliente (y lo apunta). El aviso dice si ha salido. */
+async function setStatus(o: OrderView, status: CustomerEmail, extra: Record<string, string>, notify: boolean, message: string, done: string) {
+  const updated: OrderView = {
+    ...o,
+    status,
+    tracking: {
+      carrier: extra.tracking_carrier ?? o.tracking.carrier,
+      number: extra.tracking_number ?? o.tracking.number,
+      url: extra.tracking_url ?? o.tracking.url,
+    },
+  };
+  let notified = o.notified;
+  let sent = false;
+  if (notify) {
+    sent = await sendCustomerOrder(updated, status, message);
+    if (sent && !notified.includes(status)) notified = [...notified, status];
   }
-  await updateAndEmail(i, patch, "paid", field(form, "message", 2000), "Marcada como pagada.");
+  await updateOrderMeta(o, { ...extra, order_status: status, notified: notified.join(",") });
+  await back(
+    o,
+    !notify ? `${done} (sin correo al cliente).` : sent ? `${done} Correo enviado a ${o.email}.` : `${done} Pero el correo no ha salido: revisa Resend.`,
+    notify && !sent,
+  );
 }
 
-/** 3) «Marcar como enviada»: guarda el seguimiento y manda «Your order is on its way». */
+/** «Marcar como enviado»: guarda el seguimiento y manda «Your order is on its way». */
 export async function markShipped(id: string, form: FormData) {
-  const i = await load(id);
-  // Enlace de seguimiento tal como se copie de la mensajería: con http:// o https://, o sin nada
-  // («www.seur.com/…», se le pone https://). Si se pega con texto alrededor, se queda solo el enlace.
+  const o = await load(id);
+  // Enlace de seguimiento tal como se copie de la mensajería: con http(s):// o sin nada («www.seur.com/…»).
   const raw = field(form, "tracking_url", 450);
   const found = raw.match(/(?:https?:\/\/|www\.)\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*/i)?.[0] ?? "";
   const url = found && !/^https?:\/\//i.test(found) ? `https://${found}` : found;
-  if (raw && !url) await back(i, "El enlace de seguimiento no parece un enlace: pégalo tal cual de la web de la mensajería.", true);
-  const patch: InquiryPatch = {
-    tracking_carrier: field(form, "tracking_carrier", 100),
-    tracking_number: field(form, "tracking_number", 100),
-    tracking_url: url,
-    shipped_at: i.shippedAt ? new Date(i.shippedAt) : new Date(),
-    status: "shipped",
-  };
-  if (form.get("notify") !== "on") {
-    await updateInquiry(i.id, patch);
-    await back(i, "Marcada como enviada (sin correo al cliente).");
-  }
-  await updateAndEmail(i, patch, "shipped", field(form, "message", 2000), "Marcada como enviada.");
+  if (raw && !url) await back(o, "El enlace de seguimiento no parece un enlace: pégalo tal cual de la web de la mensajería.", true);
+  await setStatus(
+    o,
+    "shipped",
+    { tracking_carrier: field(form, "tracking_carrier", 100), tracking_number: field(form, "tracking_number", 100), tracking_url: url },
+    form.get("notify") === "on",
+    field(form, "message", 2000),
+    "Marcado como enviado.",
+  );
 }
 
-/** «Crear envío en Packlink»: el borrador del envío en Packlink PRO (una vez por solicitud). */
+/** «Cancelar pedido» sin devolver el dinero (p. ej. si se reembolsa aparte). */
+export async function cancelOrder(id: string, form: FormData) {
+  const o = await load(id);
+  await setStatus(o, "cancelled", {}, form.get("notify") === "on", "", "Pedido cancelado.");
+}
+
+/** «Reembolsar»: devuelve en Stripe lo que quede por devolver, lo marca como reembolsado y, si se marca, avisa. */
+export async function refundOrder(id: string, form: FormData) {
+  const o = await load(id);
+  if (!o.paymentIntentId) await back(o, "Este pedido no tiene un pago en Stripe que reembolsar.", true);
+  const pending = o.totalCents - o.refundedCents;
+  if (pending > 0) {
+    await stripe().refunds.create(
+      { payment_intent: o.paymentIntentId!, amount: pending, metadata: { order_number: o.number } },
+      { idempotencyKey: `refund-${o.paymentIntentId}-${pending}` },
+    );
+  }
+  await setStatus(o, "refunded", {}, form.get("notify") === "on", "", "Reembolso hecho en Stripe.");
+}
+
+/** «Crear envío en Packlink»: si no se creó solo al pagar (o falló). */
 export async function createPacklinkShipment(id: string) {
-  const i = await load(id);
-  if (i.packlinkRef) await back(i, "Esta solicitud ya tiene su envío en Packlink.", true);
+  const o = await load(id);
+  if (o.packlinkRef) await back(o, "Este pedido ya tiene su envío en Packlink.", true);
   let ref = "";
   try {
-    ref = await createPacklinkDraft(i);
+    ref = await createPacklinkDraft(o);
   } catch (e) {
-    console.error("[admin] Packlink:", e);
-    await back(i, `No se ha podido crear el envío en Packlink: ${e instanceof Error ? e.message : "inténtalo otra vez."}`, true);
+    const msg = String(e instanceof Error ? e.message : e).slice(0, 450);
+    await updateOrderMeta(o, { packlink_error: msg });
+    await back(o, `No se ha podido crear el envío en Packlink: ${msg}`, true);
   }
-  await updateInquiry(i.id, { packlink_ref: ref });
-  await back(i, `Envío creado en Packlink (${ref}). Complétalo allí: transportista, pago y etiqueta.`);
+  await updateOrderMeta(o, { packlink_ref: ref, packlink_error: "" });
+  await back(o, `Envío creado en Packlink (${ref}). Complétalo allí: pago y etiqueta.`);
 }
 
-/** «Cancelar solicitud»: pasa a «Cancelada» (p. ej. si al final no paga), sin correos. */
-export async function cancelInquiry(id: string) {
-  const i = await load(id);
-  await updateInquiry(i.id, { status: "cancelled" });
-  await back(i, "Solicitud cancelada.");
+/** Nota privada (no la ve el cliente). */
+export async function saveNote(id: string, form: FormData) {
+  const o = await load(id);
+  await updateOrderMeta(o, { note: field(form, "note", 480) });
+  await back(o, "Nota guardada.");
 }
 
-/** «Restaurar solicitud»: vuelve al estado que le toca por lo que ya se ha hecho (enviada, pagada…). */
-export async function restoreInquiry(id: string) {
-  const i = await load(id);
-  const status = i.shippedAt ? "shipped" : i.paidAt ? "paid" : i.notified.includes("payment_request") ? "awaiting_payment" : "new";
-  await updateInquiry(i.id, { status });
-  await back(i, "Solicitud restaurada.");
-}
-
-/** «Borrar solicitud»: la quita del panel para siempre y vuelve a la lista. */
-export async function deleteInquiry(id: string) {
-  const i = await load(id);
-  await deleteInquiryById(i.id);
-  await setFlash(`Solicitud nº ${i.number} borrada.`);
+/** «Borrar del panel»: deja de salir en /admin (el pago sigue en Stripe: no se puede borrar). */
+export async function archiveOrder(id: string) {
+  const o = await load(id);
+  await updateOrderMeta(o, { archived: "1" });
+  await setFlash(`Pedido nº ${o.number} borrado del panel. Sigue en Stripe.`);
   redirect("/admin");
-}
-
-/** Notas privadas (no las ve el cliente). */
-export async function saveNotes(id: string, form: FormData) {
-  const i = await load(id);
-  await updateInquiry(i.id, { notes: field(form, "notes", 5000) });
-  await back(i, "Notas guardadas.");
 }
