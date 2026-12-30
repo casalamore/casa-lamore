@@ -40,6 +40,8 @@ components/      Componentes de la web (y components/admin/, los del panel)
 lib/             Contenido de Sanity, pedidos (Stripe), reservas (Neon), envío (Packlink), correos, panel…
 sanity/          Esquemas y menú del Studio
 db/              SQL de las tablas de Neon (referencia; las columnas y tablas nuevas se crean solas)
+scripts/         Para ejecutar en el Mac con `npx sanity exec scripts/X.ts --with-user-token`: mover-reserva (pasar una
+                 reserva a otro workshop) y portadas-gris (fotos grises provisionales)
 public/          boot.js (zoom de los campos en iPhone), logo y logo de los correos
 ```
 
@@ -49,7 +51,9 @@ public/          boot.js (zoom de los campos en iPhone), logo y logo de los corr
 
 - Inglés por defecto, sin prefijo (`/about`); español con `/es` delante (`/es/about`). Selector «EN / ES» a la derecha de la cabecera (en el móvil, abajo en el menú).
 - `proxy.ts` sirve el inglés desde la carpeta `app/(site)/[lang]` sin cambiar la dirección, y `/en/…` redirige a `/…`.
-- Solo se traducen los textos fijos (menú, botones, carrito, formularios, avisos, cookies…), todos en `lib/i18n.ts`. El contenido del Studio sale igual en los dos idiomas.
+- Textos fijos (menú, botones, carrito, formularios, avisos, cookies…): en `lib/i18n.ts`.
+- Textos del Studio: cada uno con su caja en español y en inglés (`sanity/schemaTypes/locale.ts`). Las fotos, precios, medidas y el nombre de los productos son únicos. Si un idioma está vacío, la web muestra el otro (`pick` en `lib/content.ts`).
+- Las respuestas de las reservas se guardan en español (panel, CSV y correo de Aina); quien reserva en inglés las recibe en inglés.
 - Enlaces internos siempre sin idioma, con `components/LocalLink.tsx` (pone `/es` si hace falta).
 - El pago de Stripe y los correos al cliente (pedido, envío, cancelación, reembolso y reserva) van en el idioma en que compró o reservó. Los correos a Aina y el panel, en español.
 - SEO: cada página dice cuál es su versión en el otro idioma (hreflang) y el sitemap lleva las dos.

@@ -26,9 +26,6 @@ export function stripLocale(pathname: string) {
   return pathname.startsWith("/es/") ? pathname.slice(3) : pathname;
 }
 
-/** Idioma de una dirección del navegador («/es/…» → es). */
-export const langOfPath = (pathname: string): Lang => (pathname === "/es" || pathname.startsWith("/es/") ? "es" : "en");
-
 /** «December 2026» / «Diciembre 2026» (fecha de un workshop). */
 export function monthYear(date: string | null | undefined, lang: Lang) {
   if (!date) return "";

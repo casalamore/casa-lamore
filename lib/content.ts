@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
 import { stegaClean } from "next-sanity";
-import { DEFAULT_LANG, type Lang } from "@/lib/i18n";
+import { DEFAULT_LANG, monthYear, type Lang } from "@/lib/i18n";
 import { previewClient, readToken, sanity } from "@/lib/sanity/client";
 import { collectionHref, fragranceHref, productHref, workshopHref, type MenuData } from "@/lib/navigation";
 import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/image";
@@ -129,7 +129,7 @@ const CONTENT = `{ ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _k
 /** Un texto del Studio en los dos idiomas ({ es, en }) o, si es de antes de traducir, uno solo. */
 type Loc = string | { es?: string | null; en?: string | null } | null | undefined;
 /** El texto en un idioma; si está vacío, el del otro idioma. */
-export function pick(v: Loc, lang: Lang): string {
+function pick(v: Loc, lang: Lang): string {
   if (v == null) return "";
   if (typeof v === "string") return v;
   const own = v[lang]?.trim() ? v[lang] : null;
@@ -249,12 +249,6 @@ const letterParagraphs = (text: string | null | undefined) =>
       if (i % 2 === 0 && part.trim()) out.push({ text: part.trim(), wide: (all[i - 1]?.match(/\n/g)?.length ?? 0) > 2 });
       return out;
     }, []);
-/** «Enero 2027» (en el panel, en español). */
-const monthYear = (date: string | null) => {
-  if (!date) return "";
-  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).replace(" de ", " ");
-  return label.charAt(0).toUpperCase() + label.slice(1);
-};
 
 /** El texto sin formato de un contenido (para la descripción de Google). */
 const plainText = (blocks: RawBlock[]) =>
@@ -321,50 +315,51 @@ async function getSite(lang: Lang) {
     const c = Array.isArray(w.content) ? { legacy: w.content as RawBlock[] } : w.content;
     const blocks = (c?.[lang]?.length ? c[lang] : c?.[other]?.length ? c[other] : c?.legacy) ?? [];
     return {
-    id: w._id.replace(/^drafts\./, ""),
-    slug: w.slug,
-    href: workshopHref(w.slug),
-    title,
-    date: w.date ?? "",
-    dateLabel: monthYear(w.date),
-    cover: toPhoto(w.cover, title),
-    booking: {
-      open: w.bookingOpen !== false,
-      time: w.time?.trim() ?? "",
-      endTime: w.endTime?.trim() ?? "",
-      place: w.place?.trim() ?? "",
-      address: w.address?.trim() ?? "",
-      priceCents: Math.round((w.price ?? 0) * 100),
-      payments: (w.payments ?? []).filter((p): p is BookingPayment => BOOKING_PAYMENTS.includes(p as BookingPayment)),
-      questions: (w.questions ?? [])
-        .filter((q) => t(q.label).trim())
-        .map((q) => {
-          const kind = (["short", "long", "single", "multi"].includes(q.kind ?? "") ? q.kind : "short") as BookingQuestion["kind"];
-          const options = (q.options ?? []).map((o) => t(o).trim()).filter(Boolean);
-          return { key: q._key, label: t(q.label).trim(), kind, options, other: !!q.other, required: !!q.required };
-        })
-        // Una pregunta de opciones sin opciones (ni «Otra») no se puede contestar: fuera.
-        .filter((q) => (q.kind !== "single" && q.kind !== "multi") || q.options.length || q.other),
-    },
-    content: blocks.reduce<WorkshopBlock[]>((out, b) => {
-      if (b._type === "image") {
-        const photo = toPhoto(b, title);
-        if (!photo) return out;
-        // Fotos seguidas: en el mismo grupo.
-        const last = out.at(-1);
-        if (last?._type === "photos") last.photos.push(photo);
-        else out.push({ _type: "photos", _key: b._key, photos: [photo] });
-      } else if (b._type === "gallery") {
-        const photos = toPhotos(b.photos, title);
-        if (photos.length) out.push({ _type: "gallery", _key: b._key, photos });
-      } else if (b._type === "block") {
-        // Párrafos vacíos (un Intro de más en el Studio): fuera, para que no dejen un hueco doble.
-        const children = (b.children as { text?: string }[] | undefined) ?? [];
-        if (children.some((c) => c.text?.trim())) out.push(b as WorkshopBlock);
-      } else out.push(b as WorkshopBlock);
-      return out;
-    }, []),
-    text: plainText(blocks),
+      id: w._id.replace(/^drafts\./, ""),
+      slug: w.slug,
+      href: workshopHref(w.slug),
+      title,
+      date: w.date ?? "",
+      // Para el panel (en español).
+      dateLabel: monthYear(w.date, "es"),
+      cover: toPhoto(w.cover, title),
+      booking: {
+        open: w.bookingOpen !== false,
+        time: w.time?.trim() ?? "",
+        endTime: w.endTime?.trim() ?? "",
+        place: w.place?.trim() ?? "",
+        address: w.address?.trim() ?? "",
+        priceCents: Math.round((w.price ?? 0) * 100),
+        payments: (w.payments ?? []).filter((p): p is BookingPayment => BOOKING_PAYMENTS.includes(p as BookingPayment)),
+        questions: (w.questions ?? [])
+          .filter((q) => t(q.label).trim())
+          .map((q) => {
+            const kind = (["short", "long", "single", "multi"].includes(q.kind ?? "") ? q.kind : "short") as BookingQuestion["kind"];
+            const options = (q.options ?? []).map((o) => t(o).trim()).filter(Boolean);
+            return { key: q._key, label: t(q.label).trim(), kind, options, other: !!q.other, required: !!q.required };
+          })
+          // Una pregunta de opciones sin opciones (ni «Otra») no se puede contestar: fuera.
+          .filter((q) => (q.kind !== "single" && q.kind !== "multi") || q.options.length || q.other),
+      },
+      content: blocks.reduce<WorkshopBlock[]>((out, b) => {
+        if (b._type === "image") {
+          const photo = toPhoto(b, title);
+          if (!photo) return out;
+          // Fotos seguidas: en el mismo grupo.
+          const last = out.at(-1);
+          if (last?._type === "photos") last.photos.push(photo);
+          else out.push({ _type: "photos", _key: b._key, photos: [photo] });
+        } else if (b._type === "gallery") {
+          const photos = toPhotos(b.photos, title);
+          if (photos.length) out.push({ _type: "gallery", _key: b._key, photos });
+        } else if (b._type === "block") {
+          // Párrafos vacíos (un Intro de más en el Studio): fuera, para que no dejen un hueco doble.
+          const children = (b.children as { text?: string }[] | undefined) ?? [];
+          if (children.some((c) => c.text?.trim())) out.push(b as WorkshopBlock);
+        } else out.push(b as WorkshopBlock);
+        return out;
+      }, []),
+      text: plainText(blocks),
     };
   });
   const s = raw.settings;

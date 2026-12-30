@@ -30,7 +30,7 @@ export const section = (html: string) =>
 export const heading = (text: string) => serif(escapeHtml(text).toUpperCase(), 14, "padding:0 0 14px;");
 
 /** Miniatura de cada producto en los correos: 3:4, como en la web. */
-export const THUMB = { width: 52, height: 69 };
+const THUMB = { width: 52, height: 69 };
 
 export type EmailLine = { name: string; quantity: number; totalCents: number; image: string | null };
 

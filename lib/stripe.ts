@@ -10,7 +10,7 @@ export function stripe() {
 export const stripeEnabled = () => Boolean(process.env.STRIPE_SECRET_KEY);
 
 /** Porcentaje de IVA de las velas, del envío y de los workshops (ya incluido en los precios de la web). */
-export const VAT_PERCENT = 21;
+const VAT_PERCENT = 21;
 
 let vatRateCache: { key: string; id: string } | null = null;
 

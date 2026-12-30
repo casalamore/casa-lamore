@@ -33,7 +33,7 @@ const ROW = {
 export function ProductRow({ title, items }: { title: string; items: Product[] }) {
   const layout = MOBILE === "row" ? ROW : LIST;
   return (
-    <section data-product-row className="flex flex-1 flex-col [--row-pb:var(--header-h)] [--photo-w:min(23.1vw,calc((100svh-var(--row-pb)-var(--page-top)-45px)*0.75))]">
+    <section className="flex flex-1 flex-col [--row-pb:var(--header-h)] [--photo-w:min(23.1vw,calc((100svh-var(--row-pb)-var(--page-top)-45px)*0.75))]">
       <NoBounce />
       <h1 className="sr-only">{title}</h1>
       <HorizontalScroll

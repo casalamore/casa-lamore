@@ -63,7 +63,7 @@ function solidPng(width: number, height: number, [r, g, b]: number[]) {
 /** Pone los grises, por orden, en el campo de foto de cada documento de un tipo. */
 async function fill(type: string, field: string, grays: Gray[], [w, h]: [number, number]) {
   const docs = await client.fetch<{ _id: string; name: string }[]>(
-    `*[_type == $type && !(_id in path("drafts.**"))] | order(coalesce(orderRank, ""), date desc) { _id, "name": coalesce(name, title) }`,
+    `*[_type == $type && !(_id in path("drafts.**"))] | order(coalesce(orderRank, ""), date desc) { _id, "name": coalesce(name.es, name, title.es, title) }`,
     { type },
   );
   if (!docs.length) return;

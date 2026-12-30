@@ -6,7 +6,7 @@ import { defineArrayMember, defineField, defineType, type Rule } from "sanity";
  * español y su caja en inglés, una al lado de la otra (o una debajo de otra, si son largos). En la
  * web, si un idioma está vacío, sale el otro (lib/content.ts): se puede ir traduciendo poco a poco.
  */
-export const LANGUAGES = [
+const LANGUAGES = [
   { id: "es", title: "Español" },
   { id: "en", title: "English" },
 ] as const;
