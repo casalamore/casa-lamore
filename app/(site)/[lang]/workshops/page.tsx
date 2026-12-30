@@ -9,7 +9,7 @@ import { pageMetadata } from "@/lib/seo";
 export async function generateMetadata({ params }: PageProps<"/[lang]/workshops">): Promise<Metadata> {
   const lang = toLang((await params).lang);
   const t = dict(lang).meta;
-  const workshops = await getWorkshops();
+  const workshops = await getWorkshops(lang);
   return pageMetadata({ title: t.workshops, description: t.workshopsDescription, path: WORKSHOPS_HREF, image: workshops[0]?.cover, lang });
 }
 
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/workshops"
  */
 export default async function WorkshopsPage({ params }: PageProps<"/[lang]/workshops">) {
   const lang = toLang((await params).lang);
-  const workshops = await getWorkshops();
+  const workshops = await getWorkshops(lang);
   return (
     <section className="px-[var(--margin)] pb-[100px] pt-[var(--page-top-wide)] lg:pb-[160px]">
       <h1 className="sr-only">{dict(lang).meta.workshops}</h1>

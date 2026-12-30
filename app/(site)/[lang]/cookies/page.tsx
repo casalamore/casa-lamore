@@ -78,7 +78,7 @@ const TEXT: Record<Lang, { title: string; updated: string; sections: { title: st
 export default async function CookiesPage({ params }: PageProps<"/[lang]/cookies">) {
   const lang = toLang((await params).lang);
   const t = TEXT[lang];
-  const { email } = await getSettings();
+  const { email } = await getSettings(lang);
   return (
     <article className="px-[var(--margin)] pb-[100px] pt-[var(--page-top-wide)] lg:pb-[160px]">
       <div className="mx-auto grid w-full max-w-[560px] gap-[40px] font-sans text-caption">

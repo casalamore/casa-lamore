@@ -2,9 +2,15 @@ import { PackageIcon } from "@sanity/icons/Package";
 import { orderRankField, orderRankOrdering } from "@sanity/orderable-document-list";
 import { defineArrayMember, defineField, defineType } from "sanity";
 import { photos } from "./blocks";
+import { previewText, requiredLocale, slugSource } from "./locale";
 
-/** Apartados desplegables de la ficha, ya creados al hacer un producto nuevo. */
-const DETAILS = ["Notas olfativas", "La pieza", "Detalles", "Modo de uso"];
+/** Apartados desplegables de la ficha, ya creados al hacer un producto nuevo (en los dos idiomas). */
+const DETAILS = [
+  { es: "Notas olfativas", en: "Scent notes" },
+  { es: "La pieza", en: "The piece" },
+  { es: "Detalles", en: "Details" },
+  { es: "Modo de uso", en: "How to use" },
+];
 
 /**
  * Producto (vela). Todo en una sola página, de arriba abajo como en la ficha de la web: nombre,
@@ -20,8 +26,8 @@ export const product = defineType({
   fieldsets: [{ name: "info", title: "Datos", options: { columns: 2 } }],
   fields: [
     orderRankField({ type: "product" }),
-    defineField({ name: "name", title: "Nombre", type: "string", validation: (r) => r.required() }),
-    defineField({ name: "slug", title: "URL", type: "slug", options: { source: "name", maxLength: 80 }, validation: (r) => r.required() }),
+    defineField({ name: "name", title: "Nombre", type: "localeString", validation: requiredLocale }),
+    defineField({ name: "slug", title: "URL", type: "slug", options: { source: slugSource("name"), maxLength: 80 }, validation: (r) => r.required() }),
     defineField({
       name: "collection",
       title: "Colección",
@@ -31,38 +37,37 @@ export const product = defineType({
       validation: (r) => r.required(),
     }),
     photos("photos", "Fotos"),
-    defineField({ name: "summary", title: "Descripción corta", type: "text", rows: 2 }),
-    defineField({
-      name: "description",
-      title: "Descripción",
-      type: "text",
-      rows: 8,
-    }),
+    defineField({ name: "summary", title: "Descripción corta", type: "localeText" }),
+    defineField({ name: "description", title: "Descripción", type: "localeText" }),
     defineField({ name: "price", title: "Precio (€)", type: "number", fieldset: "info", validation: (r) => r.required().min(0) }),
-    defineField({ name: "scent", title: "Aroma", type: "string", fieldset: "info" }),
+    defineField({ name: "scent", title: "Aroma", type: "localeString" }),
     // También para el envío (con la caja de «Envío y entrega»), como el peso de un producto en Shopify.
     defineField({ name: "weight", title: "Peso de la vela (g)", type: "number", fieldset: "info", validation: (r) => r.required().positive() }),
     defineField({
       name: "details",
       title: "Apartados desplegables",
       type: "array",
-      initialValue: DETAILS.map((title) => ({ _type: "detail", title })),
+      initialValue: DETAILS.map((title) => ({ _type: "detail", title: { _type: "localeString", ...title } })),
       of: [
         defineArrayMember({
           type: "object",
           name: "detail",
           title: "Apartado",
           fields: [
-            defineField({ name: "title", title: "Título", type: "string", validation: (r) => r.required() }),
-            defineField({ name: "text", title: "Texto", type: "text", rows: 4 }),
+            defineField({ name: "title", title: "Título", type: "localeString", validation: requiredLocale }),
+            defineField({ name: "text", title: "Texto", type: "localeText" }),
           ],
-          preview: { select: { title: "title", subtitle: "text" } },
+          preview: { select: { title: "title", subtitle: "text" }, prepare: ({ title, subtitle }) => ({ title: previewText(title), subtitle: previewText(subtitle) }) },
         }),
       ],
     }),
   ],
   preview: {
     select: { title: "name", collection: "collection.name", price: "price", media: "photos.0" },
-    prepare: ({ title, collection, price, media }) => ({ title, subtitle: [collection, price != null ? `${price} €` : null].filter(Boolean).join(" · "), media }),
+    prepare: ({ title, collection, price, media }) => ({
+      title: previewText(title),
+      subtitle: [previewText(collection), price != null ? `${price} €` : null].filter(Boolean).join(" · "),
+      media,
+    }),
   },
 });

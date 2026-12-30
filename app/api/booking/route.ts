@@ -49,8 +49,10 @@ export async function POST(request: Request) {
   const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
   if (tooMany(ip)) return fail(429, t.tooManyBookings);
 
-  const workshop = await getWorkshop(text(body.workshop, 120));
-  if (!workshop) return fail(404, t.noWorkshop);
+  const slug = text(body.workshop, 120);
+  // El workshop en el idioma del formulario y en español (las respuestas se guardan en español, para Aina).
+  const [workshop, workshopEs] = await Promise.all([getWorkshop(slug, lang), getWorkshop(slug, "es")]);
+  if (!workshop || !workshopEs) return fail(404, t.noWorkshop);
   const b = workshop.booking;
   if (!b.open) return fail(409, t.closed);
 
@@ -68,18 +70,32 @@ export async function POST(request: Request) {
   const raw = (typeof body.answers === "object" && body.answers) || {};
   const answers: BookingAnswer[] = [];
   for (const q of b.questions) {
+    const qEs = workshopEs.booking.questions.find((x) => x.key === q.key);
     const value = (raw as Record<string, unknown>)[q.key];
     const other = text((raw as Record<string, unknown>)[`${q.key}:other`], 300);
     let answer = "";
-    if (q.kind === "short" || q.kind === "long") answer = text(value, q.kind === "long" ? 2000 : 300);
+    let answerEs = "";
+    if (q.kind === "short" || q.kind === "long") answer = answerEs = text(value, q.kind === "long" ? 2000 : 300);
     else {
       const picked = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string");
-      const valid = picked.filter((v) => q.options.includes(v));
-      if (q.other && picked.includes("__other") && other) valid.push(other);
-      answer = (q.kind === "single" ? valid.slice(0, 1) : valid).join(", ");
+      // Las opciones elegidas (por su posición, para tenerlas también en español).
+      const chosen = q.options.map((o, i) => (picked.includes(o) ? i : -1)).filter((i) => i >= 0);
+      const valid = chosen.map((i) => q.options[i]);
+      const validEs = chosen.map((i) => qEs?.options[i] ?? q.options[i]);
+      if (q.other && picked.includes("__other") && other) {
+        valid.push(other);
+        validEs.push(other);
+      }
+      const take = (list: string[]) => (q.kind === "single" ? list.slice(0, 1) : list).join(", ");
+      answer = take(valid);
+      answerEs = take(validEs);
     }
     if (q.required && !answer) wrong.push(q.key);
-    answers.push({ question: q.label, answer });
+    answers.push({
+      question: qEs?.label ?? q.label,
+      answer: answerEs,
+      ...(lang !== "es" ? { local: { question: q.label, answer } } : {}),
+    });
   }
 
   // Forma de pago: obligatoria si el workshop tiene alguna (y tiene que ser una de esas).
@@ -169,7 +185,7 @@ export async function POST(request: Request) {
   if (!isNew) return Response.json({ ok: true, number });
 
   const sent = { ...data, number, booking: b };
-  const [shopOk] = await Promise.all([sendShopBooking(sent, saved), sendCustomerBooking(sent)]);
+  const [shopOk] = await Promise.all([sendShopBooking({ ...sent, workshopTitle: workshopEs.title }, saved), sendCustomerBooking(sent)]);
   if (!saved && !shopOk) return fail(502, t.notSent);
   return Response.json({ ok: true, number });
 }

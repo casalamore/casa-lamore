@@ -15,7 +15,7 @@ import { NavLink } from "./NavLink";
  * A la derecha, el idioma (EN / ES; en el móvil va en el menú) y el carrito.
  */
 export async function Header({ lang }: { lang: Lang }) {
-  const menu = await getMenuData();
+  const menu = await getMenuData(lang);
   const links = navLeft(lang);
   return (
     <HeaderShell className="site-header absolute inset-x-0 top-0 z-30 grid h-[var(--header-h)] grid-cols-[1fr_auto_1fr] items-center gap-x-[12px] px-[var(--margin)] text-nav uppercase">

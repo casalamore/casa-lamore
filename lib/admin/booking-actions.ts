@@ -18,7 +18,7 @@ export async function setBookingStatus(id: string, status: BookingStatus) {
   }
   await updateBooking(id, { status });
   await setFlash(`${DONE[status]} (nº ${booking.number})`);
-  redirect(`/admin/reservas?workshop=${encodeURIComponent(bookingKey(booking, await getWorkshops()))}`);
+  redirect(`/admin/reservas?workshop=${encodeURIComponent(bookingKey(booking, await getWorkshops("es")))}`);
 }
 
 /** Borra una reserva del panel para siempre (p. ej. una de prueba) y vuelve a su workshop. */
@@ -31,5 +31,5 @@ export async function removeBooking(id: string) {
   }
   await deleteBooking(id);
   await setFlash(`Reserva nº ${booking.number} borrada.`);
-  redirect(`/admin/reservas?workshop=${encodeURIComponent(bookingKey(booking, await getWorkshops()))}`);
+  redirect(`/admin/reservas?workshop=${encodeURIComponent(bookingKey(booking, await getWorkshops("es")))}`);
 }

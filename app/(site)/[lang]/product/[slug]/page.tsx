@@ -21,7 +21,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/product/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
-  const found = await getProduct(slug);
+  const found = await getProduct(slug, toLang(lang));
   if (!found) return {};
   const { product } = found;
   return pageMetadata({
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/product/[s
 export default async function ProductPage({ params }: PageProps<"/[lang]/product/[slug]">) {
   const { lang: raw, slug } = await params;
   const lang = toLang(raw);
-  const found = await getProduct(slug);
+  const found = await getProduct(slug, lang);
   if (!found) notFound();
   const { product } = found;
   const url = `${siteUrl()}${localePath(productHref(product.slug), lang)}`;

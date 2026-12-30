@@ -25,7 +25,7 @@ const PAYMENT: Record<BookingPayment, string> = { card: "Tarjeta", cash: "Efecti
 
 async function Bookings({ searchParams }: { searchParams: PageProps<"/admin/reservas">["searchParams"] }) {
   await requireAdmin();
-  const [all, workshops, flash, params] = await Promise.all([listBookings(), getWorkshops(), readFlash(), searchParams]);
+  const [all, workshops, flash, params] = await Promise.all([listBookings(), getWorkshops("es"), readFlash(), searchParams]);
   // Workshops: los del Studio con reservas o con las reservas abiertas (con su título de ahora, aunque
   // lo hayan cambiado después de reservar), y los que ya no están en el Studio pero tienen reservas
   // (con el título guardado en la reserva).

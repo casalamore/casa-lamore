@@ -51,7 +51,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[la
   const { lang: raw } = await params;
   if (!isLang(raw)) notFound();
   const lang = raw;
-  const { contact } = await getMenuData();
+  const { contact } = await getMenuData(lang);
   return (
     <html lang={lang} className={`site ${fontVariables}`} suppressHydrationWarning>
       <body>

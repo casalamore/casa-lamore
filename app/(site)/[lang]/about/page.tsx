@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/about">): Promise<Metadata> {
   const lang = toLang((await params).lang);
-  const about = await getAbout();
+  const about = await getAbout(lang);
   return pageMetadata({ title: dict(lang).meta.about, description: about.letter.map((p) => p.text).join(" "), path: "/about", lang });
 }
 
@@ -18,8 +18,8 @@ const SIGNATURE = { src: "/brand/firma-casa-lamore-vertical.svg", width: 1472, h
  * al 84 % de la altura (sin pasar bajo la cabecera), alineada abajo con el lema, que va a la derecha abajo
  * en vertical, de abajo arriba. Móvil: la carta, la firma y el lema, uno debajo de otro.
  */
-export default async function AboutPage() {
-  const about = await getAbout();
+export default async function AboutPage({ params }: PageProps<"/[lang]/about">) {
+  const about = await getAbout(toLang((await params).lang));
   return (
     <section className="relative flex flex-1 flex-col lg:min-h-svh lg:justify-center">
       <div className="px-[var(--margin)] pb-[60px] pt-[var(--page-top)] text-body leading-4 lg:py-[var(--header-h)]">

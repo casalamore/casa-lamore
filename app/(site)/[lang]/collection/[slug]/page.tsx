@@ -18,9 +18,9 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[lang]/collection/[slug]">): Promise<Metadata> {
   const { lang: raw, slug } = await params;
   const lang = toLang(raw);
-  const collection = await getCollection(slug);
+  const collection = await getCollection(slug, lang);
   if (!collection) return {};
-  const items = await productsOf(collection.slug);
+  const items = await productsOf(collection.slug, lang);
   return pageMetadata({
     title: collection.name,
     description: dict(lang).meta.collectionDescription(collection.name, items.map((p) => p.name).join(", ")),
@@ -32,7 +32,9 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/collection
 
 /** Una colección: sus productos (components/ProductRow.tsx). */
 export default async function CollectionPage({ params }: PageProps<"/[lang]/collection/[slug]">) {
-  const collection = await getCollection((await params).slug);
+  const { lang: raw, slug } = await params;
+  const lang = toLang(raw);
+  const collection = await getCollection(slug, lang);
   if (!collection) notFound();
-  return <ProductRow title={collection.name} items={await productsOf(collection.slug)} />;
+  return <ProductRow title={collection.name} items={await productsOf(collection.slug, lang)} />;
 }

@@ -14,7 +14,11 @@ import type { Lang } from "./i18n";
 export type BookingStatus = "pending" | "new" | "paid" | "cancelled";
 export const BOOKING_STATUSES: BookingStatus[] = ["new", "paid", "cancelled"];
 
-export type BookingAnswer = { question: string; answer: string };
+/**
+ * Respuesta a una pregunta del formulario, guardada en español (para Aina: panel, CSV y su correo).
+ * Si reservó en inglés, también como la vio y contestó (local), para su correo de confirmación.
+ */
+export type BookingAnswer = { question: string; answer: string; local?: { question: string; answer: string } };
 
 export type NewBooking = {
   requestKey: string;

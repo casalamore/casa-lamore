@@ -22,8 +22,9 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
  * collection» (components/ExploreMenu.tsx): el menú ya está aquí. Al entrar, primero el lema del
  * About aparece letra por letra en el centro y luego sale el menú (components/HomeIntro.tsx).
  */
-export default async function HomePage() {
-  const [home, menu, about] = await Promise.all([getHome(), getMenuData(), getAbout()]);
+export default async function HomePage({ params }: PageProps<"/[lang]">) {
+  const lang = toLang((await params).lang);
+  const [home, menu, about] = await Promise.all([getHome(), getMenuData(lang), getAbout(lang)]);
   // Dos fotos de portada (del Studio); si aún no hay, dos huecos grises.
   // Cada una ocupa como mucho media pantalla: a 2000 px de ancho (WebP/AVIF, calidad alta) en vez de
   // la original, para que salgan a la vez que la página, sin un momento de fondo liso.

@@ -8,7 +8,7 @@ import { pageMetadata } from "@/lib/seo";
 export async function generateMetadata({ params }: PageProps<"/[lang]/fragrances">): Promise<Metadata> {
   const lang = toLang((await params).lang);
   const t = dict(lang).meta;
-  const fragrances = await getFragrances();
+  const fragrances = await getFragrances(lang);
   return pageMetadata({
     title: t.fragrances,
     description: t.fragrancesDescription(fragrances.map((f) => `${f.season}, ${f.name.toLowerCase()}`).join("; ")),
@@ -24,6 +24,6 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/fragrances
  */
 export default async function FragrancesPage({ params }: PageProps<"/[lang]/fragrances">) {
   const lang = toLang((await params).lang);
-  const fragrances = await getFragrances();
+  const fragrances = await getFragrances(lang);
   return <IndexList title={dict(lang).meta.fragrances} items={fragrances.map((f) => ({ key: f.id, href: f.href, title: f.season, meta: f.name, photo: f.photo }))} />;
 }

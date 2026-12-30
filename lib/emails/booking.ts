@@ -77,7 +77,9 @@ function details(s: Sent, lang: Lang) {
   );
 }
 
-const answersBlock = (s: Sent, title: string) => (s.answers.length ? section(heading(title) + table(s.answers.map((a) => [a.question, a.answer || "—"]))) : "");
+/** Las respuestas: en español (Aina) o como las vio quien reservó (local), si reservó en inglés. */
+const answersBlock = (s: Sent, title: string, local = false) =>
+  s.answers.length ? section(heading(title) + table(s.answers.map((a) => (local && a.local ? a.local : a)).map((a) => [a.question, a.answer || "—"]))) : "";
 
 /** Aviso a Aina. */
 export async function sendShopBooking(s: Sent, saved: boolean) {
@@ -146,7 +148,7 @@ export async function sendCustomerBooking(s: Sent) {
           { title: t.you, lines: [s.name, s.email, s.phone] },
           ...(s.paymentMethod ? [{ title: t.payment, lines: [PAYMENT[lang][s.paymentMethod]] }] : []),
         ]) +
-        answersBlock(s, t.answers),
+        answersBlock(s, t.answers, true),
       footer: t.footer,
     }),
   });

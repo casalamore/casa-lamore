@@ -16,7 +16,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[lang]/fragrances/[slug]">): Promise<Metadata> {
   const { lang: raw, slug } = await params;
   const lang = toLang(raw);
-  const f = await getFragrance(slug);
+  const f = await getFragrance(slug, lang);
   if (!f) return {};
   return pageMetadata({
     title: `${f.season} · ${f.name}`,
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/fragrances
 /** Página de una fragancia (components/FragranceDetail.tsx). */
 export default async function FragrancePage({ params }: PageProps<"/[lang]/fragrances/[slug]">) {
   const { lang, slug } = await params;
-  const f = await getFragrance(slug);
+  const f = await getFragrance(slug, toLang(lang));
   if (!f) notFound();
   return <FragranceDetail fragrance={f} lang={toLang(lang)} />;
 }

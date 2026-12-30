@@ -6,7 +6,7 @@ import { getWorkshops } from "@/lib/content";
 export async function GET(request: Request) {
   if (!(await isAdmin())) return new Response("No autorizado", { status: 401 });
   const slug = new URL(request.url).searchParams.get("workshop") ?? "";
-  const [all, workshops] = await Promise.all([listBookings(), getWorkshops()]);
+  const [all, workshops] = await Promise.all([listBookings(), getWorkshops("es")]);
   const rows = slug ? all.filter((b) => bookingKey(b, workshops) === slug) : all;
   const questions = [...new Set(rows.flatMap((b) => b.answers.map((a) => a.question)))];
   const cell = (v: unknown) => {

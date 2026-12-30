@@ -18,7 +18,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/workshops/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
-  const w = await getWorkshop(slug);
+  const w = await getWorkshop(slug, toLang(lang));
   return w ? pageMetadata({ title: w.title, description: w.text, path: workshopHref(w.slug), image: w.cover, lang: toLang(lang) }) : {};
 }
 
@@ -33,7 +33,7 @@ export default async function WorkshopPage({ params }: PageProps<"/[lang]/worksh
   const { lang: raw, slug } = await params;
   const lang = toLang(raw);
   const t = dict(lang).workshop;
-  const w = await getWorkshop(slug);
+  const w = await getWorkshop(slug, lang);
   if (!w) notFound();
   const b = w.booking;
   return (

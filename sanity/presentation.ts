@@ -12,5 +12,12 @@ export const resolve: PresentationPluginOptions["resolve"] = {
     { route: "/collection/:slug", filter: `_type == "collection" && slug.current == $slug` },
     { route: "/workshops/:slug", filter: `_type == "workshop" && slug.current == $slug` },
     { route: "/fragrances/:slug", filter: `_type == "fragrance" && slug.current == $slug` },
+    // Lo mismo en español (/es/…).
+    { route: "/es", filter: `_id == "home"` },
+    { route: "/es/about", filter: `_id == "about"` },
+    { route: "/es/product/:slug", filter: `_type == "product" && slug.current == $slug` },
+    { route: "/es/collection/:slug", filter: `_type == "collection" && slug.current == $slug` },
+    { route: "/es/workshops/:slug", filter: `_type == "workshop" && slug.current == $slug` },
+    { route: "/es/fragrances/:slug", filter: `_type == "fragrance" && slug.current == $slug` },
   ]),
 };

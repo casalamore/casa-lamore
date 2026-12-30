@@ -2,6 +2,7 @@ import { CalendarIcon } from "@sanity/icons/Calendar";
 import { ImagesIcon } from "@sanity/icons/Images";
 import { defineArrayMember, defineField, defineType } from "sanity";
 import { photo, photos } from "./blocks";
+import { previewText, requiredLocale, slugSource } from "./locale";
 
 /** Galería (en el contenido de un workshop): fotos que se pasan, como en la ficha de producto. */
 export const gallery = defineType({
@@ -22,7 +23,7 @@ export const bookingQuestion = defineType({
   title: "Pregunta",
   type: "object",
   fields: [
-    defineField({ name: "label", title: "Pregunta", type: "string", validation: (r) => r.required() }),
+    defineField({ name: "label", title: "Pregunta", type: "localeString", validation: requiredLocale }),
     defineField({
       name: "kind",
       title: "Tipo de respuesta",
@@ -43,7 +44,7 @@ export const bookingQuestion = defineType({
       name: "options",
       title: "Opciones",
       type: "array",
-      of: [defineArrayMember({ type: "string" })],
+      of: [defineArrayMember({ type: "localeString" })],
       hidden: ({ parent }) => !["single", "multi"].includes(parent?.kind),
     }),
     defineField({ name: "other", title: "Añadir «Otra» (con texto libre)", type: "boolean", initialValue: false, hidden: ({ parent }) => !["single", "multi"].includes(parent?.kind) }),
@@ -52,7 +53,7 @@ export const bookingQuestion = defineType({
   preview: {
     select: { title: "label", kind: "kind", required: "required" },
     prepare: ({ title, kind, required }) => ({
-      title,
+      title: previewText(title),
       subtitle: [{ short: "Respuesta corta", long: "Párrafo", single: "Una opción", multi: "Varias opciones" }[kind as string], required && "obligatoria"].filter(Boolean).join(" · "),
     }),
   },
@@ -76,8 +77,8 @@ export const workshop = defineType({
     { name: "booking", title: "Reservas" },
   ],
   fields: [
-    defineField({ name: "title", title: "Título", type: "string", validation: (r) => r.required(), group: "content" }),
-    defineField({ name: "slug", title: "URL", type: "slug", options: { source: "title", maxLength: 80 }, validation: (r) => r.required(), group: "content" }),
+    defineField({ name: "title", title: "Título", type: "localeString", validation: requiredLocale, group: "content" }),
+    defineField({ name: "slug", title: "URL", type: "slug", options: { source: slugSource("title"), maxLength: 80 }, validation: (r) => r.required(), group: "content" }),
     defineField({ name: "date", title: "Fecha", type: "date", options: { dateFormat: "DD/MM/YYYY" }, validation: (r) => r.required(), group: ["content", "booking"] }),
     // Reserva («Book a place»): el formulario de la página del workshop. Las respuestas, en el panel.
     defineField({ name: "bookingOpen", title: "Reservas abiertas", type: "boolean", initialValue: true, group: "booking" }),
@@ -111,39 +112,10 @@ export const workshop = defineType({
       group: "booking",
     }),
     { ...photo("cover", "Foto principal"), group: "content" },
-    defineField({
-      name: "content",
-      title: "Contenido",
-      type: "array",
-      group: "content",
-      of: [
-        defineArrayMember({
-          type: "block",
-          // Un solo estilo: el Studio no muestra el desplegable.
-          styles: [{ title: "Normal", value: "normal" }],
-          lists: [{ title: "Lista", value: "bullet" }],
-          marks: {
-            decorators: [
-              { title: "Negrita", value: "strong" },
-              { title: "Cursiva", value: "em" },
-            ],
-            annotations: [
-              defineArrayMember({
-                name: "link",
-                title: "Enlace",
-                type: "object",
-                fields: [defineField({ name: "href", title: "Dirección", type: "url", validation: (r) => r.uri({ scheme: ["http", "https", "mailto"] }) })],
-              }),
-            ],
-          },
-        }),
-        defineArrayMember({ type: "image", title: "Foto", options: { hotspot: true } }),
-        defineArrayMember({ type: "gallery" }),
-      ],
-    }),
+    defineField({ name: "content", title: "Contenido", type: "localeContent", group: "content" }),
   ],
   preview: {
     select: { title: "title", date: "date", media: "cover" },
-    prepare: ({ title, date, media }) => ({ title, subtitle: date ? new Date(date).toLocaleDateString("es-ES", { month: "long", year: "numeric" }) : undefined, media }),
+    prepare: ({ title, date, media }) => ({ title: previewText(title), subtitle: date ? new Date(date).toLocaleDateString("es-ES", { month: "long", year: "numeric" }) : undefined, media }),
   },
 });

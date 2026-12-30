@@ -83,8 +83,9 @@ async function completeBooking(session: Stripe.Checkout.Session) {
   }
   if (booking.status === "paid") return; // ya hecho (aviso repetido)
   await updateBooking(booking.id, { status: "paid" });
-  const workshop = workshopOf(booking, await getWorkshops());
+  // El workshop en el idioma de la reserva (para su correo) y en español (para el de Aina).
+  const [workshop, workshopEs] = await Promise.all([getWorkshops(booking.lang), getWorkshops("es")]).then(([l, es]) => [workshopOf(booking, l), workshopOf(booking, es)]);
   if (!workshop) return;
   const sent = { ...booking, workshopTitle: workshop.title, booking: workshop.booking };
-  await Promise.all([sendShopBooking(sent, true), sendCustomerBooking(sent)]);
+  await Promise.all([sendShopBooking({ ...sent, workshopTitle: workshopEs?.title ?? workshop.title }, true), sendCustomerBooking(sent)]);
 }

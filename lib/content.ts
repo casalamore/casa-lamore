@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
 import { stegaClean } from "next-sanity";
+import { DEFAULT_LANG, type Lang } from "@/lib/i18n";
 import { previewClient, readToken, sanity } from "@/lib/sanity/client";
 import { collectionHref, fragranceHref, productHref, workshopHref, type MenuData } from "@/lib/navigation";
 import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/image";
@@ -10,6 +11,9 @@ import { toPhoto, toPhotos, type Photo, type SanityImage } from "@/lib/sanity/im
  * workshops, Home, About, Ajustes y Envío y entrega. La web es pequeña, así que se lee todo de una vez y se guarda
  * («use cache», etiqueta «content»). Al publicar en el Studio, Sanity avisa a /api/revalidate y se
  * vuelve a leer; en local, lib/sanity/dev-listener.ts hace lo mismo.
+ *
+ * Los textos están en español y en inglés (sanity/schemaTypes/locale.ts): cada función recibe el
+ * idioma (por defecto, inglés) y devuelve los textos en ese idioma; si uno está vacío, el del otro.
  */
 
 export type { Photo };
@@ -120,31 +124,43 @@ export type Settings = Contact;
 export const twoDigits = (index: number) => String(index + 1).padStart(2, "0");
 
 const IMAGE = `{ _key, crop, hotspot, asset->{ _id, url, metadata { dimensions { width, height }, lqip } } }`;
+const CONTENT = `{ ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _key, _type, "photos": photos[]${IMAGE} } }`;
+
+/** Un texto del Studio en los dos idiomas ({ es, en }) o, si es de antes de traducir, uno solo. */
+type Loc = string | { es?: string | null; en?: string | null } | null | undefined;
+/** El texto en un idioma; si está vacío, el del otro idioma. */
+export function pick(v: Loc, lang: Lang): string {
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  const own = v[lang]?.trim() ? v[lang] : null;
+  return own ?? v[lang === "es" ? "en" : "es"] ?? "";
+}
+type RawBlock = { _type: string; _key: string; photos?: SanityImage[] | null } & SanityImage & Record<string, unknown>;
 
 type Raw = {
-  collections: { name: string; slug: string; cover: SanityImage | null }[];
+  collections: { name: Loc; slug: string; cover: SanityImage | null }[];
   products: {
-    name: string;
+    name: Loc;
     slug: string;
     collection: string | null;
-    collectionName: string | null;
-    summary: string | null;
-    description: string | null;
+    collectionName: Loc;
+    summary: Loc;
+    description: Loc;
     price: number | null;
-    scent: string | null;
+    scent: Loc;
     weight: number | null;
-    details: { title?: string | null; text?: string | null }[] | null;
+    details: { title?: Loc; text?: Loc }[] | null;
     photos: SanityImage[] | null;
   }[];
-  fragrances: { _id: string; season: string | null; name: string | null; slug: string | null; photo: SanityImage | null; description: string | null; photos: SanityImage[] | null }[];
+  fragrances: { _id: string; season: Loc; name: Loc; slug: string | null; photo: SanityImage | null; description: Loc; photos: SanityImage[] | null }[];
   workshops: {
     _id: string;
-    title: string;
+    title: Loc;
     slug: string;
     date: string | null;
     cover: SanityImage | null;
-    text: string | null;
-    content: ({ _type: string; _key: string; photos?: SanityImage[] | null } & SanityImage & Record<string, unknown>)[] | null;
+    /** Contenido por idioma o, si es de antes de traducir, uno solo («legacy»). */
+    content: { es?: RawBlock[] | null; en?: RawBlock[] | null; legacy?: RawBlock[] | null } | null;
     bookingOpen: boolean | null;
     time: string | null;
     endTime: string | null;
@@ -152,11 +168,11 @@ type Raw = {
     address: string | null;
     price: number | null;
     payments: string[] | null;
-    questions: { _key: string; label: string | null; kind: string | null; options: string[] | null; other: boolean | null; required: boolean | null }[] | null;
+    questions: { _key: string; label: Loc; kind: string | null; options: Loc[] | null; other: boolean | null; required: boolean | null }[] | null;
   }[];
   home: { photos: SanityImage[] | null } | null;
-  about: { letter: string | null; tagline: string | null } | null;
-  settings: { email: string | null; instagram: string | null; place: string | null } | null;
+  about: { letter: Loc; tagline: Loc } | null;
+  settings: { email: string | null; instagram: string | null; place: Loc } | null;
   shipping: RawShipping | null;
 };
 type RawShipping = {
@@ -191,8 +207,11 @@ async function getRaw(): Promise<Raw> {
     },
     "fragrances": *[_type == "fragrance"] | order(orderRank) { _id, season, name, "slug": slug.current, "photo": photo${IMAGE}, description, "photos": photos[]${IMAGE} },
     "workshops": *[_type == "workshop" && defined(slug.current)] | order(date desc) {
-      _id, title, "slug": slug.current, date, "cover": cover${IMAGE}, "text": pt::text(content),
-      content[] { ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _key, _type, "photos": photos[]${IMAGE} } },
+      _id, title, "slug": slug.current, date, "cover": cover${IMAGE},
+      "content": select(
+        content._type == "localeContent" => { "es": content.es[]${CONTENT}, "en": content.en[]${CONTENT} },
+        { "legacy": content[]${CONTENT} }
+      ),
       bookingOpen, time, endTime, place, address, price, payments, questions[] { _key, label, kind, options, other, required }
     },
     "home": *[_id == "home"][0] { "photos": photos[]${IMAGE} },
@@ -230,34 +249,43 @@ const letterParagraphs = (text: string | null | undefined) =>
       if (i % 2 === 0 && part.trim()) out.push({ text: part.trim(), wide: (all[i - 1]?.match(/\n/g)?.length ?? 0) > 2 });
       return out;
     }, []);
-/** «Enero 2027». */
+/** «Enero 2027» (en el panel, en español). */
 const monthYear = (date: string | null) => {
   if (!date) return "";
   const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).replace(" de ", " ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
-/** Todo lo del Studio, ya listo para la web. */
-async function getSite() {
+/** El texto sin formato de un contenido (para la descripción de Google). */
+const plainText = (blocks: RawBlock[]) =>
+  blocks
+    .filter((b) => b._type === "block")
+    .map((b) => ((b.children as { text?: string }[] | undefined) ?? []).map((c) => c.text ?? "").join(""))
+    .join("\n\n");
+
+/** Todo lo del Studio, ya listo para la web, en un idioma. */
+async function getSite(lang: Lang) {
   const raw = await getRaw();
-  const collections: Collection[] = raw.collections.map((c) => ({ slug: c.slug, name: c.name, href: collectionHref(c.slug), cover: toPhoto(c.cover, c.name), count: 0 }));
+  const t = (v: Loc) => pick(v, lang);
+  const collections: Collection[] = raw.collections.map((c) => ({ slug: c.slug, name: t(c.name), href: collectionHref(c.slug), cover: toPhoto(c.cover, t(c.name)), count: 0 }));
   const order = new Map(collections.map((c, i) => [c.slug, i]));
   const products: Product[] = raw.products
     .filter((p) => p.collection && order.has(p.collection))
     .map((p) => {
-      const photos = toPhotos(p.photos, p.name);
+      const name = t(p.name);
+      const photos = toPhotos(p.photos, name);
       return {
         slug: p.slug,
         collection: p.collection!,
-        collectionName: p.collectionName ?? "",
+        collectionName: t(p.collectionName),
         href: productHref(p.slug),
-        name: p.name,
-        summary: p.summary ?? "",
+        name,
+        summary: t(p.summary),
         priceCents: Math.round((p.price ?? 0) * 100),
-        scent: p.scent ?? "",
+        scent: t(p.scent),
         weight: p.weight ?? null,
-        description: paragraphs(p.description),
-        details: (p.details ?? []).filter((d) => d.title).map((d) => ({ title: d.title!, text: d.text ?? "" })),
+        description: paragraphs(t(p.description)),
+        details: (p.details ?? []).map((d) => ({ title: t(d.title), text: t(d.text) })).filter((d) => d.title),
         image: photos[0] ?? null,
         photos,
       };
@@ -271,29 +299,35 @@ async function getSite() {
     c.cover ??= own[0]?.image ?? null;
   }
   const fragrances: Fragrance[] = raw.fragrances.map((f, i) => {
-    const alt = [f.season, f.name].filter(Boolean).join(" · ");
+    const alt = [t(f.season), t(f.name)].filter(Boolean).join(" · ");
     const main = toPhoto(f.photo, alt);
-    const slug = f.slug || slugify(f.name ?? "") || f._id;
+    const slug = f.slug || slugify(pick(f.name, "en")) || f._id;
     return {
       id: f._id,
       slug,
       href: fragranceHref(slug),
       number: twoDigits(i),
-      season: f.season ?? "",
-      name: f.name ?? "",
+      season: t(f.season),
+      name: t(f.name),
       photo: main,
-      description: paragraphs(f.description),
+      description: paragraphs(t(f.description)),
       photos: [...(main ? [main] : []), ...toPhotos(f.photos, alt)],
     };
   });
-  const workshops: Workshop[] = raw.workshops.map((w) => ({
+  const workshops: Workshop[] = raw.workshops.map((w) => {
+    const title = t(w.title);
+    // El contenido en el idioma (si está vacío, el del otro).
+    const other = lang === "es" ? "en" : "es";
+    const c = Array.isArray(w.content) ? { legacy: w.content as RawBlock[] } : w.content;
+    const blocks = (c?.[lang]?.length ? c[lang] : c?.[other]?.length ? c[other] : c?.legacy) ?? [];
+    return {
     id: w._id.replace(/^drafts\./, ""),
     slug: w.slug,
     href: workshopHref(w.slug),
-    title: w.title,
+    title,
     date: w.date ?? "",
     dateLabel: monthYear(w.date),
-    cover: toPhoto(w.cover, w.title),
+    cover: toPhoto(w.cover, title),
     booking: {
       open: w.bookingOpen !== false,
       time: w.time?.trim() ?? "",
@@ -303,25 +337,25 @@ async function getSite() {
       priceCents: Math.round((w.price ?? 0) * 100),
       payments: (w.payments ?? []).filter((p): p is BookingPayment => BOOKING_PAYMENTS.includes(p as BookingPayment)),
       questions: (w.questions ?? [])
-        .filter((q) => q.label?.trim())
+        .filter((q) => t(q.label).trim())
         .map((q) => {
           const kind = (["short", "long", "single", "multi"].includes(q.kind ?? "") ? q.kind : "short") as BookingQuestion["kind"];
-          const options = (q.options ?? []).map((o) => o.trim()).filter(Boolean);
-          return { key: q._key, label: q.label!.trim(), kind, options, other: !!q.other, required: !!q.required };
+          const options = (q.options ?? []).map((o) => t(o).trim()).filter(Boolean);
+          return { key: q._key, label: t(q.label).trim(), kind, options, other: !!q.other, required: !!q.required };
         })
         // Una pregunta de opciones sin opciones (ni «Otra») no se puede contestar: fuera.
         .filter((q) => (q.kind !== "single" && q.kind !== "multi") || q.options.length || q.other),
     },
-    content: (w.content ?? []).reduce<WorkshopBlock[]>((out, b) => {
+    content: blocks.reduce<WorkshopBlock[]>((out, b) => {
       if (b._type === "image") {
-        const photo = toPhoto(b, w.title);
+        const photo = toPhoto(b, title);
         if (!photo) return out;
         // Fotos seguidas: en el mismo grupo.
         const last = out.at(-1);
         if (last?._type === "photos") last.photos.push(photo);
         else out.push({ _type: "photos", _key: b._key, photos: [photo] });
       } else if (b._type === "gallery") {
-        const photos = toPhotos(b.photos, w.title);
+        const photos = toPhotos(b.photos, title);
         if (photos.length) out.push({ _type: "gallery", _key: b._key, photos });
       } else if (b._type === "block") {
         // Párrafos vacíos (un Intro de más en el Studio): fuera, para que no dejen un hueco doble.
@@ -330,13 +364,14 @@ async function getSite() {
       } else out.push(b as WorkshopBlock);
       return out;
     }, []),
-    text: w.text ?? "",
-  }));
+    text: plainText(blocks),
+    };
+  });
   const s = raw.settings;
   const settings: Settings = {
     email: s?.email ?? "",
     instagram: s?.instagram ?? "",
-    place: s?.place ?? "",
+    place: t(s?.place),
   };
   const sh = raw.shipping;
   const shipping: ShippingSettings = {
@@ -351,8 +386,8 @@ async function getSite() {
     workshops,
     home: { photos: toPhotos(raw.home?.photos) },
     about: {
-      letter: letterParagraphs(raw.about?.letter),
-      tagline: (raw.about?.tagline ?? "").split("\n").map((l) => l.trim()).filter(Boolean),
+      letter: letterParagraphs(t(raw.about?.letter)),
+      tagline: t(raw.about?.tagline).split("\n").map((l) => l.trim()).filter(Boolean),
     },
     settings,
     shipping,
@@ -393,22 +428,23 @@ function toBox(length: number | null | undefined, width: number | null | undefin
   return l && w && h ? { length: l, width: w, height: h } : null;
 }
 
-export const getCollections = async () => (await getSite()).collections;
-export const getCollection = async (slug: string) => (await getCollections()).find((c) => c.slug === slug) ?? null;
-export const getProducts = async () => (await getSite()).products;
-export const productsOf = async (collection: string) => (await getProducts()).filter((p) => p.collection === collection);
-export const getFragrances = async () => (await getSite()).fragrances;
-export const getFragrance = async (slug: string) => (await getFragrances()).find((f) => f.slug === slug) ?? null;
-export const getWorkshops = async () => (await getSite()).workshops;
-export const getWorkshop = async (slug: string) => (await getWorkshops()).find((w) => w.slug === slug) ?? null;
-export const getHome = async () => (await getSite()).home;
-export const getAbout = async () => (await getSite()).about;
-export const getSettings = async () => (await getSite()).settings;
-export const getShippingSettings = async () => (await getSite()).shipping;
+// Todas con el idioma al final (por defecto, inglés). El panel y los correos a Aina, en español.
+export const getCollections = async (lang: Lang = DEFAULT_LANG) => (await getSite(lang)).collections;
+export const getCollection = async (slug: string, lang: Lang = DEFAULT_LANG) => (await getCollections(lang)).find((c) => c.slug === slug) ?? null;
+export const getProducts = async (lang: Lang = DEFAULT_LANG) => (await getSite(lang)).products;
+export const productsOf = async (collection: string, lang: Lang = DEFAULT_LANG) => (await getProducts(lang)).filter((p) => p.collection === collection);
+export const getFragrances = async (lang: Lang = DEFAULT_LANG) => (await getSite(lang)).fragrances;
+export const getFragrance = async (slug: string, lang: Lang = DEFAULT_LANG) => (await getFragrances(lang)).find((f) => f.slug === slug) ?? null;
+export const getWorkshops = async (lang: Lang = DEFAULT_LANG) => (await getSite(lang)).workshops;
+export const getWorkshop = async (slug: string, lang: Lang = DEFAULT_LANG) => (await getWorkshops(lang)).find((w) => w.slug === slug) ?? null;
+export const getHome = async () => (await getSite(DEFAULT_LANG)).home;
+export const getAbout = async (lang: Lang = DEFAULT_LANG) => (await getSite(lang)).about;
+export const getSettings = async (lang: Lang = DEFAULT_LANG) => (await getSite(lang)).settings;
+export const getShippingSettings = async () => (await getSite(DEFAULT_LANG)).shipping;
 
 /** Cabecera, menús y pie: colecciones, fragancias y contacto. */
-export async function getMenuData(): Promise<MenuData> {
-  const site = await getSite();
+export async function getMenuData(lang: Lang = DEFAULT_LANG): Promise<MenuData> {
+  const site = await getSite(lang);
   return {
     collections: site.collections.map(({ slug, name }) => ({ slug, name })),
     fragrances: site.fragrances.map(({ id, season, name, href }) => ({ id, season, name, href })),
@@ -417,11 +453,11 @@ export async function getMenuData(): Promise<MenuData> {
 }
 
 /** Un producto que se puede comprar (carrito, envío y pago), o null. */
-export const findSellable = async (slug: string) => (await getProducts()).find((p) => p.slug === slug) ?? null;
+export const findSellable = async (slug: string, lang: Lang = DEFAULT_LANG) => (await getProducts(lang)).find((p) => p.slug === slug) ?? null;
 
 /** Un producto y su número dentro de su colección (01, 02…), o null si no existe. */
-export async function getProduct(slug: string): Promise<{ product: Product; number: string } | null> {
-  const products = await getProducts();
+export async function getProduct(slug: string, lang: Lang = DEFAULT_LANG): Promise<{ product: Product; number: string } | null> {
+  const products = await getProducts(lang);
   const product = products.find((p) => p.slug === slug);
   if (!product) return null;
   return { product, number: twoDigits(products.filter((p) => p.collection === product.collection).indexOf(product)) };

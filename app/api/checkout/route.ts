@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   if (merged.size > MAX_LINES) return fail(t.maxLines(MAX_LINES));
   const lines: { slug: string; quantity: number; product: NonNullable<Awaited<ReturnType<typeof findSellable>>> }[] = [];
   for (const [slug, quantity] of merged) {
-    const product = await findSellable(slug);
+    const product = await findSellable(slug, lang);
     if (!product) return fail(t.unavailable, 409);
     lines.push({ slug, quantity, product });
   }

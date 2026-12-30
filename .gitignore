@@ -41,3 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Textos de Sanity para traducir (scripts/exportar-textos.ts y scripts/traducir.ts)
+scripts/textos.json
+scripts/traducciones.json

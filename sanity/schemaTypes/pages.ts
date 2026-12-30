@@ -24,8 +24,8 @@ export const aboutPage = defineType({
   icon: UserIcon,
   type: "document",
   fields: [
-    defineField({ name: "letter", title: "Carta", type: "text", rows: 24 }),
-    defineField({ name: "tagline", title: "Lema", type: "text", rows: 2 }),
+    defineField({ name: "letter", title: "Carta", type: "localeText" }),
+    defineField({ name: "tagline", title: "Lema", type: "localeText" }),
   ],
   preview: { prepare: () => ({ title: "About" }) },
 });
@@ -40,7 +40,7 @@ export const settings = defineType({
   fields: [
     defineField({ name: "email", title: "Correo", type: "string", fieldset: "contact", validation: (r) => r.email() }),
     defineField({ name: "instagram", title: "Instagram", type: "url", fieldset: "contact" }),
-    defineField({ name: "place", title: "Lugar", type: "string", fieldset: "contact" }),
+    defineField({ name: "place", title: "Lugar", type: "localeString" }),
   ],
   preview: { prepare: () => ({ title: "Ajustes" }) },
 });
