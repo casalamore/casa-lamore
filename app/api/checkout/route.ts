@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import type Stripe from "stripe";
 import { COUNTRIES } from "@/lib/countries";
 import { findSellable } from "@/lib/content";
+import { dict, localePath, toLang } from "@/lib/i18n";
 import { cropThumb } from "@/lib/sanity/image";
 import { siteUrl } from "@/lib/seo";
 import { bagPackage, cleanDestination, getShippingQuote, packlinkEnabled } from "@/lib/shipping";
@@ -36,8 +37,11 @@ const fail = (message: string, status = 400) => Response.json({ message }, { sta
 
 export async function POST(request: Request) {
   const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  if (tooMany(ip)) return fail("Too many attempts. Please wait a few minutes and try again.", 429);
-  const body = (await request.json().catch(() => ({}))) as { items?: unknown; country?: unknown; zip?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { items?: unknown; country?: unknown; zip?: unknown; lang?: unknown };
+  // Idioma del carrito: los avisos, el pago de Stripe y los correos, en ese idioma.
+  const lang = toLang(body.lang);
+  const t = dict(lang).api;
+  if (tooMany(ip)) return fail(t.tooMany, 429);
 
   // Lo que pide el navegador, sin fiarse: productos que existen, de 1 a 10 unidades, sumados si se repiten.
   const merged = new Map<string, number>();
@@ -46,28 +50,28 @@ export async function POST(request: Request) {
     if (typeof r?.slug !== "string" || !/^[a-z0-9-]{1,120}$/.test(r.slug)) continue;
     merged.set(r.slug, Math.min(MAX_QTY, (merged.get(r.slug) ?? 0) + Math.max(1, Math.floor(Number(r.quantity) || 1))));
   }
-  if (!merged.size) return fail("Your bag is empty.");
-  if (merged.size > MAX_LINES) return fail(`At most ${MAX_LINES} different products per order.`);
+  if (!merged.size) return fail(t.emptyBag);
+  if (merged.size > MAX_LINES) return fail(t.maxLines(MAX_LINES));
   const lines: { slug: string; quantity: number; product: NonNullable<Awaited<ReturnType<typeof findSellable>>> }[] = [];
   for (const [slug, quantity] of merged) {
     const product = await findSellable(slug);
-    if (!product) return fail("One of the products is no longer available. Please remove it from your bag.", 409);
+    if (!product) return fail(t.unavailable, 409);
     lines.push({ slug, quantity, product });
   }
 
   // Envío: el de Packlink al país y código postal del carrito; el pago solo admite direcciones de ese país.
   const country = typeof body.country === "string" ? body.country.toUpperCase() : "";
   const dest = COUNTRIES.includes(country) && typeof body.zip === "string" ? cleanDestination(country, body.zip) : null;
-  if (!dest) return fail("Please check the country and postal code.");
-  if (!packlinkEnabled()) return fail("Shipping could not be calculated. Please try again in a few minutes.", 503);
+  if (!dest) return fail(t.checkAddress);
+  if (!packlinkEnabled()) return fail(t.noShipping, 503);
   const parcels = await bagPackage(lines.map((l) => ({ slug: l.slug, quantity: l.quantity })));
-  if (!parcels) return fail("Your bag is empty.");
+  if (!parcels) return fail(t.emptyBag);
   const quote = await getShippingQuote(dest.country, dest.zip, parcels).catch((e) => {
     console.error("[envío] Packlink no ha dado precio:", e);
     return undefined;
   });
-  if (quote === null) return fail("We can't ship to that address yet. Please write to us.", 409);
-  if (!quote) return fail("Shipping could not be calculated. Please try again in a few minutes.", 502);
+  if (quote === null) return fail(t.cantShip, 409);
+  if (!quote) return fail(t.noShipping, 502);
 
   // Si este navegador tenía un pago a medias (volvió sin pagar…), se cierra: no quedan dos abiertos.
   const jar = await cookies();
@@ -81,7 +85,7 @@ export async function POST(request: Request) {
     const vat = [await vatRateId()];
     session = await stripe().checkout.sessions.create({
       mode: "payment",
-      locale: "en",
+      locale: lang,
       currency: "eur",
       line_items: [
         ...lines.map((l) => {
@@ -104,7 +108,7 @@ export async function POST(request: Request) {
           price_data: {
             currency: "eur",
             unit_amount: quote.priceCents,
-            product_data: { name: `Shipping · ${quote.carrier}`, metadata: { kind: "shipping" } },
+            product_data: { name: t.shippingLine(quote.carrier), metadata: { kind: "shipping" } },
           },
         },
       ],
@@ -118,6 +122,7 @@ export async function POST(request: Request) {
       metadata: {
         kind: "order",
         order_number: number,
+        lang,
         items: lines.map((l) => `${l.slug}:${l.quantity}`).join(","),
         packlink_service: quote.serviceId,
         ship_zip: dest.zip,
@@ -129,12 +134,12 @@ export async function POST(request: Request) {
           .slice(0, 480),
       },
       payment_intent_data: { description: `Casa Lamore · Order ${number}`, metadata: { order_number: number } },
-      success_url: `${site}/thank-you?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${site}${localePath("/thank-you", lang)}?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${site}/api/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
     });
   } catch (e) {
     console.error("[pago] Stripe no ha creado el pago:", e);
-    return fail("The payment could not be started. Please try again in a few minutes.", 502);
+    return fail(t.paymentFailed, 502);
   }
 
   jar.set(PENDING_COOKIE, session.id, {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductDetail } from "@/components/ProductDetail";
 import { getProduct, getProducts, staticSlugs } from "@/lib/content";
+import { localePath, toLang } from "@/lib/i18n";
 import { productHref } from "@/lib/navigation";
 import { stegaClean } from "next-sanity";
 import { pageMetadata, SITE_NAME, siteUrl } from "@/lib/seo";
@@ -18,8 +19,9 @@ export async function generateStaticParams() {
   return staticSlugs((await getProducts()).map((p) => p.slug));
 }
 
-export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
-  const found = await getProduct((await params).slug);
+export async function generateMetadata({ params }: PageProps<"/[lang]/product/[slug]">): Promise<Metadata> {
+  const { lang, slug } = await params;
+  const found = await getProduct(slug);
   if (!found) return {};
   const { product } = found;
   return pageMetadata({
@@ -27,15 +29,18 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
     description: product.summary || product.description[0],
     path: productHref(product.slug),
     image: product.image,
+    lang: toLang(lang),
   });
 }
 
 /** Ficha de producto (components/ProductDetail.tsx), con sus datos para Google (Product). */
-export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
-  const found = await getProduct((await params).slug);
+export default async function ProductPage({ params }: PageProps<"/[lang]/product/[slug]">) {
+  const { lang: raw, slug } = await params;
+  const lang = toLang(raw);
+  const found = await getProduct(slug);
   if (!found) notFound();
   const { product } = found;
-  const url = `${siteUrl()}${productHref(product.slug)}`;
+  const url = `${siteUrl()}${localePath(productHref(product.slug), lang)}`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -52,7 +57,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(stegaClean(jsonLd)).replace(/</g, "\\u003c") }} />
-      <ProductDetail product={product} number={found.number} />
+      <ProductDetail product={product} number={found.number} lang={lang} />
     </>
   );
 }

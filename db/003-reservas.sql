@@ -32,7 +32,9 @@ create table if not exists workshop_bookings (
   payment_method  text check (payment_method in ('card', 'cash', 'bizum', 'paypal')),
   price_cents     integer not null default 0 check (price_cents >= 0),
   paid_at         timestamptz,
-  notes           text not null default ''
+  notes           text not null default '',
+  -- Idioma en el que reservó: «en» o «es» (el correo de confirmación va en ese idioma).
+  lang            text not null default 'en'
 );
 
 create index if not exists workshop_bookings_workshop_idx on workshop_bookings (workshop_slug, created_at);

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getAbout } from "@/lib/content";
+import { dict, toLang } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[lang]/about">): Promise<Metadata> {
+  const lang = toLang((await params).lang);
   const about = await getAbout();
-  return pageMetadata({ title: "About", description: about.letter.map((p) => p.text).join(" "), path: "/about" });
+  return pageMetadata({ title: dict(lang).meta.about, description: about.letter.map((p) => p.text).join(" "), path: "/about", lang });
 }
 
 // Firma de Casa Lamore en vector (public/brand), girada para leerse de abajo arriba.

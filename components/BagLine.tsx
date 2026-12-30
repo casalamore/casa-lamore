@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { LocalLink as Link } from "@/components/LocalLink";
+import { useDict } from "@/lib/use-lang";
 import { MAX_QUANTITY, setQuantity, type BagItem } from "@/lib/bag-store";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/navigation";
@@ -15,6 +16,7 @@ export const thumb = (src: string) =>
 
 export function BagLine({ item }: { item: BagItem }) {
   const photo = "aspect-[3/4] w-[80px]";
+  const t = useDict().cart;
   return (
     <li className="flex gap-[15px] border-b-[0.5px] border-black py-[20px] first:pt-0">
       <Link href={productHref(item.slug)} className="shrink-0">
@@ -36,13 +38,13 @@ export function BagLine({ item }: { item: BagItem }) {
         </div>
         <p className="mt-[6px] font-sans text-caption text-muted">{formatPrice(item.priceCents)}</p>
         <div className="mt-auto flex items-center gap-[14px] pt-[10px] font-sans text-caption">
-          <button type="button" aria-label={`One less ${item.name}`} onClick={() => setQuantity(item.slug, item.quantity - 1)} className="px-[2px]">
+          <button type="button" aria-label={t.oneLess(item.name)} onClick={() => setQuantity(item.slug, item.quantity - 1)} className="px-[2px]">
             −
           </button>
-          <span aria-label="Quantity">{item.quantity}</span>
+          <span aria-label={t.quantity}>{item.quantity}</span>
           <button
             type="button"
-            aria-label={`One more ${item.name}`}
+            aria-label={t.oneMore(item.name)}
             disabled={item.quantity >= MAX_QUANTITY}
             onClick={() => setQuantity(item.slug, item.quantity + 1)}
             className="px-[2px] disabled:opacity-30"
@@ -50,7 +52,7 @@ export function BagLine({ item }: { item: BagItem }) {
             +
           </button>
           <button type="button" onClick={() => setQuantity(item.slug, 0)} className="ml-[10px] text-muted">
-            Remove
+            {t.remove}
           </button>
         </div>
       </div>

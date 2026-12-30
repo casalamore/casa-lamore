@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import type Stripe from "stripe";
+import { toLang, type Lang } from "@/lib/i18n";
 import { isSessionId, stripe } from "@/lib/stripe";
 
 /**
@@ -15,6 +16,8 @@ export type OrderView = {
   /** Id del pago de Stripe Checkout (cs_…): la dirección del pedido en el panel. */
   id: string;
   number: string;
+  /** Idioma en el que compró (los correos al cliente van en ese idioma). */
+  lang: Lang;
   paid: boolean;
   status: OrderStatus;
   date: string;
@@ -94,6 +97,7 @@ export function toOrderView(s: Stripe.Checkout.Session): OrderView {
   return {
     id: s.id,
     number: s.metadata?.order_number ?? s.id.slice(-8),
+    lang: toLang(s.metadata?.lang),
     paid,
     status,
     date: new Date(s.created * 1000).toISOString(),

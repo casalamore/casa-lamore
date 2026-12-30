@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LocalLink as Link } from "./LocalLink";
 import { useState } from "react";
 import { Picture } from "@/components/Picture";
 import type { Photo } from "@/lib/sanity/image";

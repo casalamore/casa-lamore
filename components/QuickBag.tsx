@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LocalLink as Link } from "@/components/LocalLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -9,6 +9,7 @@ import { BagLine, thumb } from "@/components/BagLine";
 import { QUICK_BAG_EVENT, QUICK_BAG_TOGGLE, useBag } from "@/lib/bag-store";
 import { reducedMotion } from "@/lib/motion";
 import { useCloseOnLeave } from "@/lib/use-close-on-leave";
+import { useDict } from "@/lib/use-lang";
 
 /**
  * Carrito rápido: se abre al añadir un producto, a la derecha y a toda la altura (en móvil, a todo
@@ -23,6 +24,7 @@ import { useCloseOnLeave } from "@/lib/use-close-on-leave";
  */
 export function QuickBag() {
   const items = useBag();
+  const t = useDict().cart;
   const pathname = usePathname();
   const panel = useRef<HTMLDivElement>(null);
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -144,7 +146,7 @@ export function QuickBag() {
     <div
       ref={panel}
       role="dialog"
-      aria-label="Carrito"
+      aria-label={t.label}
       onPointerEnter={(e) => e.pointerType === "mouse" && setBusy(true)}
       onPointerLeave={(e) => {
         setBusy(false);
@@ -172,9 +174,9 @@ export function QuickBag() {
       {items.length === 0 ? (
         // Vacío: el aviso y «Continue shopping» (a todos los productos), centrados.
         <div className="grid flex-1 place-content-center justify-items-center gap-[24px] px-[var(--margin)] pb-[var(--header-h)] text-center">
-          <p>Your bag is currently empty</p>
+          <p>{t.empty}</p>
           <Link href="/collections" className="cta">
-            Continue shopping
+            {t.continue}
           </Link>
         </div>
       ) : (

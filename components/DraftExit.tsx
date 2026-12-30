@@ -9,6 +9,8 @@ export function DraftExit() {
   const outsideStudio = useSyncExternalStore(noop, () => window.self === window.top, () => false);
   if (!outsideStudio) return null;
   return (
+    // Es una ruta de la API (no una página): un enlace normal, con recarga.
+    // eslint-disable-next-line @next/next/no-html-link-for-pages
     <a
       href="/api/draft-mode/disable"
       className="fixed bottom-[var(--margin)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-black px-[14px] py-[8px] font-sans text-caption text-white"

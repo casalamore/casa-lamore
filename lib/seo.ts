@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { stegaClean } from "next-sanity";
 import type { Photo } from "@/lib/content";
+import { dict, localePath, type Lang } from "@/lib/i18n";
 
 // SEO automático: cada página saca su título, descripción y foto para compartir de lo que ya hay en
 // el Studio. Títulos
 // «Deià – Casa Lamore» (plantilla en app/(site)/layout.tsx).
 
 export const SITE_NAME = "Casa Lamore";
-export const SITE_DESCRIPTION = "Casa Lamore: handmade candles, fragrances and workshops in Barcelona. The beauty of simplicity in your everyday rituals.";
 
 /**
  * Dirección pública de la web (SEO y correos): SITE_URL (el dominio real) o, en Vercel, la de
@@ -27,10 +27,26 @@ function clip(text: string | null | undefined, max = 160): string {
   return `${t.slice(0, t.lastIndexOf(" ", max - 1)).replace(/[,.;:\s]+$/, "")}…`;
 }
 
+/** La misma página en los dos idiomas (para Google: hreflang). «x-default», la inglesa. */
+export const languageAlternates = (path: string) => ({ en: path, es: localePath(path, "es"), "x-default": path });
+
 /**
- * Metadatos de una página: título, descripción, dirección canónica y foto para redes.
+ * Metadatos de una página: título, descripción, dirección canónica (la del idioma de la página),
+ * la misma página en el otro idioma y foto para redes. `path`, sin el idioma.
  */
-export function pageMetadata({ title, description, path, image }: { title?: string; description?: string; path: string; image?: Photo | null }): Metadata {
+export function pageMetadata({
+  title,
+  description,
+  path,
+  image,
+  lang,
+}: {
+  title?: string;
+  description?: string;
+  path: string;
+  image?: Photo | null;
+  lang: Lang;
+}): Metadata {
   // Sin las marcas invisibles de la vista previa del Studio.
   const t = stegaClean(title);
   const d = clip(stegaClean(description)) || undefined;
@@ -39,8 +55,8 @@ export function pageMetadata({ title, description, path, image }: { title?: stri
   return {
     title: t,
     description: d,
-    alternates: { canonical: path },
-    openGraph: { title: t ? `${t} – ${SITE_NAME}` : SITE_NAME, description: d, url: path, images },
+    alternates: { canonical: localePath(path, lang), languages: languageAlternates(path) },
+    openGraph: { title: t ? `${t} – ${SITE_NAME}` : SITE_NAME, description: d, url: localePath(path, lang), locale: dict(lang).meta.ogLocale, images },
     twitter: { card: "summary_large_image", images: img ? [img.src] : undefined },
   };
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { LocalLink as Link } from "@/components/LocalLink";
+import { LangSwitch } from "@/components/LangSwitch";
+import { useDict } from "@/lib/use-lang";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { COLLECTIONS_HREF, collectionHref, FRAGRANCES_HREF, type MenuData, type NavLink } from "@/lib/navigation";
@@ -19,6 +21,7 @@ import { useCloseOnLeave } from "@/lib/use-close-on-leave";
 export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }) {
   const panel = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const t = useDict().menu;
   const hide = () => {
     if (panel.current?.matches(":popover-open")) panel.current.hidePopover();
   };
@@ -48,13 +51,13 @@ export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }
   }, []);
   return (
     <div className="lg:hidden">
-      <button type="button" popoverTarget="mobile-menu" aria-label="Menu" className="-m-[8px] block p-[8px]">
+      <button type="button" popoverTarget="mobile-menu" aria-label={t.open} className="-m-[8px] block p-[8px]">
         <span aria-hidden className="block h-[7px] w-[22px] border-y border-current" />
       </button>
       <div ref={panel} id="mobile-menu" popover="auto" className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain bg-cream text-black opacity-0 transition-[opacity,display,overlay] transition-discrete duration-300 ease-out open:opacity-100 motion-reduce:transition-none starting:open:opacity-0">
         <div className="flex min-h-full flex-col">
           <div className="flex h-[var(--header-h)] items-center px-[var(--margin)]">
-            <button type="button" popoverTarget="mobile-menu" popoverTargetAction="hide" aria-label="Close" className="-m-[8px] block p-[8px]">
+            <button type="button" popoverTarget="mobile-menu" popoverTargetAction="hide" aria-label={t.close} className="-m-[8px] block p-[8px]">
               <span aria-hidden className="relative block size-[22px] before:absolute before:inset-x-0 before:top-1/2 before:h-px before:rotate-45 before:bg-current after:absolute after:inset-x-0 after:top-1/2 after:h-px after:-rotate-45 after:bg-current" />
             </button>
           </div>
@@ -83,7 +86,7 @@ export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }
               ),
             )}
           </nav>
-          {/* Abajo a la izquierda: Instagram y dónde está el estudio. */}
+          {/* Abajo a la izquierda: el idioma, Instagram y dónde está el estudio. */}
           <div className="mt-auto grid justify-items-start gap-[2px] px-[var(--margin)] pb-[calc(var(--margin)+env(safe-area-inset-bottom))] font-sans text-[13px] normal-case leading-[16px]">
             {menu.contact.instagram && (
               <a href={menu.contact.instagram} target="_blank" rel="noopener noreferrer">
@@ -91,6 +94,7 @@ export function MobileMenu({ links, menu }: { links: NavLink[]; menu: MenuData }
               </a>
             )}
             {menu.contact.place && <p className="text-muted">{menu.contact.place}</p>}
+            <LangSwitch className="mt-[14px]" />
           </div>
         </div>
       </div>
@@ -106,6 +110,7 @@ const lineDelay = (i: number) => `${120 + i * 70}ms`;
  * Al abrir, cada línea aparece después de la anterior (fundido y 6 px hacia arriba); al cerrar, todas a la vez.
  */
 function SubItems({ menu, open, onNavigate }: { menu: MenuData; open: boolean; onNavigate: (e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+  const t = useDict().menu;
   let n = 0;
   const line = () => {
     const i = n++;
@@ -115,8 +120,8 @@ function SubItems({ menu, open, onNavigate }: { menu: MenuData; open: boolean; o
     };
   };
   const groups = [
-    { title: "Collections", href: COLLECTIONS_HREF, items: menu.collections.map((c, i) => ({ key: c.slug, href: collectionHref(c.slug), label: `${String(i + 1).padStart(3, "0")}. ${c.name}` })) },
-    { title: "The fragrances", href: FRAGRANCES_HREF, items: menu.fragrances.map((f) => ({ key: f.id, href: f.href, label: `${f.season} · ${f.name}` })) },
+    { title: t.collections, href: COLLECTIONS_HREF, items: menu.collections.map((c, i) => ({ key: c.slug, href: collectionHref(c.slug), label: `${String(i + 1).padStart(3, "0")}. ${c.name}` })) },
+    { title: t.fragrances, href: FRAGRANCES_HREF, items: menu.fragrances.map((f) => ({ key: f.id, href: f.href, label: `${f.season} · ${f.name}` })) },
   ].filter((g) => g.items.length);
   return (
     <div className="grid gap-[24px] pb-[12px] pt-[20px]">

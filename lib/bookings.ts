@@ -1,5 +1,6 @@
 import { db } from "./db";
 import type { BookingPayment } from "./content";
+import type { Lang } from "./i18n";
 
 /**
  * Reservas de los workshops (tabla «workshop_bookings», ver db/003-reservas.sql). Cada reserva es de
@@ -28,6 +29,8 @@ export type NewBooking = {
   answers: BookingAnswer[];
   paymentMethod: BookingPayment | null;
   priceCents: number;
+  /** Idioma en el que reservó (el correo de confirmación va en ese idioma). */
+  lang: Lang;
 };
 
 export type Booking = NewBooking & {
@@ -41,7 +44,7 @@ export type Booking = NewBooking & {
 
 const COLUMNS = `id, number, request_key as "requestKey", created_at as "createdAt", status,
   workshop_id as "workshopId", workshop_slug as "workshopSlug", workshop_title as "workshopTitle", to_char(workshop_date, 'YYYY-MM-DD') as "workshopDate",
-  name, email, phone, answers, payment_method as "paymentMethod", price_cents as "priceCents", paid_at as "paidAt", notes`;
+  name, email, phone, answers, payment_method as "paymentMethod", price_cents as "priceCents", paid_at as "paidAt", notes, coalesce(lang, 'en') as lang`;
 
 const SCHEMA = [
   `create or replace function random_booking_number() returns integer
@@ -72,7 +75,8 @@ const SCHEMA = [
      payment_method text check (payment_method in ('card', 'cash', 'bizum', 'paypal')),
      price_cents integer not null default 0 check (price_cents >= 0),
      paid_at timestamptz,
-     notes text not null default ''
+     notes text not null default '',
+     lang text not null default 'en'
    )`,
   `create index if not exists workshop_bookings_workshop_idx on workshop_bookings (workshop_slug, created_at)`,
 ];
@@ -84,6 +88,8 @@ const UPGRADE = [
      add constraint workshop_bookings_payment_method_check check (payment_method in ('card', 'cash', 'bizum', 'paypal'))`,
   // El id del workshop (para que un cambio de título o de URL en el Studio no las deje sueltas).
   `alter table workshop_bookings add column if not exists workshop_id text`,
+  // El idioma en el que reservó (correos en inglés o en español).
+  `alter table workshop_bookings add column if not exists lang text not null default 'en'`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -111,11 +117,11 @@ export async function createBooking(b: NewBooking, status: "pending" | "new" = "
   await ensureTable();
   const sql = db();
   const inserted = (await sql.query(
-    `insert into workshop_bookings (request_key, workshop_slug, workshop_title, workshop_date, name, email, phone, answers, payment_method, price_cents, status, workshop_id)
-     values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12)
+    `insert into workshop_bookings (request_key, workshop_slug, workshop_title, workshop_date, name, email, phone, answers, payment_method, price_cents, status, workshop_id, lang)
+     values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13)
      on conflict (request_key) do nothing
      returning ${COLUMNS}`,
-    [b.requestKey, b.workshopSlug, b.workshopTitle, b.workshopDate || null, b.name, b.email, b.phone, JSON.stringify(b.answers), b.paymentMethod, b.priceCents, status, b.workshopId],
+    [b.requestKey, b.workshopSlug, b.workshopTitle, b.workshopDate || null, b.name, b.email, b.phone, JSON.stringify(b.answers), b.paymentMethod, b.priceCents, status, b.workshopId, b.lang],
   )) as Booking[];
   if (inserted[0]) return { booking: inserted[0], isNew: true };
   const [existing] = (await sql.query(`select ${COLUMNS} from workshop_bookings where request_key = $1`, [b.requestKey])) as Booking[];

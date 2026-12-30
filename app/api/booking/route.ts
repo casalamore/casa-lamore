@@ -1,6 +1,7 @@
 import { createBooking, deleteBooking, type BookingAnswer, type NewBooking } from "@/lib/bookings";
 import { getWorkshop, type BookingPayment } from "@/lib/content";
-import { dayLabel, sendCustomerBooking, sendShopBooking } from "@/lib/emails/booking";
+import { sendCustomerBooking, sendShopBooking } from "@/lib/emails/booking";
+import { dayLabel, dict, localePath, toLang } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
 import { stripe, stripeEnabled, vatRateId } from "@/lib/stripe";
 
@@ -38,20 +39,23 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return fail(400, "The form could not be read.");
+    return fail(400, dict("en").api.formUnreadable);
   }
+  // Idioma del formulario: avisos, pago de Stripe y correo de confirmación, en ese idioma.
+  const lang = toLang(body.lang);
+  const t = dict(lang).api;
   const startedAt = Number(body.startedAt);
   if (text(body.website, 200) || !startedAt || Date.now() - startedAt < 3000) return Response.json({ ok: true, number: null });
   const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-  if (tooMany(ip)) return fail(429, "You have sent several bookings in a row. Please try again later.");
+  if (tooMany(ip)) return fail(429, t.tooManyBookings);
 
   const workshop = await getWorkshop(text(body.workshop, 120));
-  if (!workshop) return fail(404, "This workshop does not exist.");
+  if (!workshop) return fail(404, t.noWorkshop);
   const b = workshop.booking;
-  if (!b.open) return fail(409, "Bookings for this workshop are closed.");
+  if (!b.open) return fail(409, t.closed);
 
   const requestKey = text(body.requestKey, 36);
-  if (!UUID.test(requestKey)) return fail(400, "Please reload the page and try again.");
+  if (!UUID.test(requestKey)) return fail(400, t.reload);
   const name = text(body.name, 120);
   const email = text(body.email, 200);
   const phone = text(body.phone, 40);
@@ -100,25 +104,26 @@ export async function POST(request: Request) {
     answers,
     paymentMethod,
     priceCents: b.priceCents,
+    lang,
   };
 
   // Con tarjeta (y si tiene precio): la reserva se guarda «pendiente» y se paga en Stripe Checkout. Al
   // pagar, /api/stripe/webhook la marca como pagada y manda los correos; si vuelve atrás, se borra.
   if (paymentMethod === "card" && b.priceCents > 0) {
-    if (!stripeEnabled()) return fail(503, "Card payment is not available right now. Please choose another option.");
+    if (!stripeEnabled()) return fail(503, t.noCard);
     let booking;
     try {
       booking = (await createBooking(data, "pending")).booking;
     } catch (e) {
       console.error("[reserva] No se ha podido guardar:", e);
-      return fail(502, "Your booking could not be saved. Please try again in a few minutes.");
+      return fail(502, t.notSaved);
     }
     if (booking.status !== "pending") return Response.json({ ok: true, number: booking.number });
     try {
       const site = siteUrl();
       const session = await stripe().checkout.sessions.create({
         mode: "payment",
-        locale: "en",
+        locale: lang,
         currency: "eur",
         customer_email: email,
         line_items: [
@@ -128,22 +133,22 @@ export async function POST(request: Request) {
             price_data: {
               currency: "eur",
               unit_amount: b.priceCents,
-              product_data: { name: `Workshop: ${workshop.title}`, description: dayLabel(workshop.date) || undefined },
+              product_data: { name: t.workshopLine(workshop.title), description: dayLabel(workshop.date, lang) || undefined },
             },
           },
         ],
         expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
         client_reference_id: String(booking.number),
-        metadata: { kind: "booking", booking_id: booking.id, booking_number: String(booking.number), workshop: workshop.slug },
+        metadata: { kind: "booking", booking_id: booking.id, booking_number: String(booking.number), workshop: workshop.slug, lang },
         payment_intent_data: { description: `Casa Lamore · Workshop booking ${booking.number}`, metadata: { booking_number: String(booking.number) } },
-        success_url: `${site}/thank-you?session_id={CHECKOUT_SESSION_ID}`,
+        success_url: `${site}${localePath("/thank-you", lang)}?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${site}/api/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
       });
       return Response.json({ ok: true, url: session.url });
     } catch (e) {
       console.error("[reserva] Stripe no ha creado el pago:", e);
       await deleteBooking(booking.id).catch(() => null);
-      return fail(502, "The payment could not be started. Please try again in a few minutes.");
+      return fail(502, t.paymentFailed);
     }
   }
 
@@ -163,8 +168,8 @@ export async function POST(request: Request) {
   }
   if (!isNew) return Response.json({ ok: true, number });
 
-  const sent = { ...data, number, dateLabel: dayLabel(workshop.date), booking: b };
+  const sent = { ...data, number, booking: b };
   const [shopOk] = await Promise.all([sendShopBooking(sent, saved), sendCustomerBooking(sent)]);
-  if (!saved && !shopOk) return fail(502, "Your booking could not be sent. Please try again in a few minutes.");
+  if (!saved && !shopOk) return fail(502, t.notSent);
   return Response.json({ ok: true, number });
 }

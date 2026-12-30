@@ -1,22 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { stripLocale } from "@/lib/i18n";
 import type { MenuData } from "@/lib/navigation";
+import { useDict } from "@/lib/use-lang";
+import { LocalLink as Link } from "./LocalLink";
 
 /**
  * Pie de la web: tres columnas sin título, con una línea fina encima (en móvil, una debajo de otra). En todas
  * las páginas menos la Home, que es solo el menú sobre marrón a pantalla completa.
  */
 export function Footer({ contact }: { contact: MenuData["contact"] }) {
-  if (usePathname() === "/") return null;
+  const t = useDict().footer;
+  if (stripLocale(usePathname()) === "/") return null;
   const columns = [
     {
       title: "Casa Lamore",
       items: [
-        <Link key="about" href="/about">About</Link>,
-        <Link key="workshops" href="/workshops">Workshops</Link>,
-        <Link key="cookies" href="/cookies">Cookies</Link>,
+        <Link key="about" href="/about">{t.about}</Link>,
+        <Link key="workshops" href="/workshops">{t.workshops}</Link>,
+        <Link key="cookies" href="/cookies">{t.cookies}</Link>,
       ],
     },
     {
@@ -24,7 +27,7 @@ export function Footer({ contact }: { contact: MenuData["contact"] }) {
       items: [
         contact.email && (
           <a key="email" href={`mailto:${contact.email}`}>
-            Mail
+            {t.mail}
           </a>
         ),
         contact.instagram && (
@@ -39,7 +42,7 @@ export function Footer({ contact }: { contact: MenuData["contact"] }) {
       items: [
         contact.place && <span key="place">{contact.place}</span>,
         <a key="credit" href="https://www.instagram.com/donthillhere/" target="_blank" rel="noopener noreferrer" className="text-black/30">
-          Site by Elvis Fabricio
+          {t.credit}
         </a>,
       ].filter(Boolean) as React.ReactElement[],
     },

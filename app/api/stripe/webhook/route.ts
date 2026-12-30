@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import { getBooking, updateBooking, workshopOf } from "@/lib/bookings";
 import { getWorkshops } from "@/lib/content";
-import { dayLabel, sendCustomerBooking, sendShopBooking } from "@/lib/emails/booking";
+import { sendCustomerBooking, sendShopBooking } from "@/lib/emails/booking";
 import { sendCustomerOrder, sendShopNewOrder } from "@/lib/emails/orders";
 import { getOrder, updateOrderMeta } from "@/lib/orders";
 import { createPacklinkDraft, packlinkEnabled } from "@/lib/shipping";
@@ -85,6 +85,6 @@ async function completeBooking(session: Stripe.Checkout.Session) {
   await updateBooking(booking.id, { status: "paid" });
   const workshop = workshopOf(booking, await getWorkshops());
   if (!workshop) return;
-  const sent = { ...booking, workshopTitle: workshop.title, dateLabel: dayLabel(booking.workshopDate), booking: workshop.booking };
+  const sent = { ...booking, workshopTitle: workshop.title, booking: workshop.booking };
   await Promise.all([sendShopBooking(sent, true), sendCustomerBooking(sent)]);
 }

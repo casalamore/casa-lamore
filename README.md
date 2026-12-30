@@ -31,7 +31,7 @@ Para probar los pagos en local, con la [Stripe CLI](https://docs.stripe.com/stri
 
 ```
 app/
-  (site)/        La web: home, colecciones, producto, fragancias, workshops, about, carrito y cookies
+  (site)/[lang]/ La web, en inglés (/…) y en español (/es/…): home, colecciones, producto, fragancias, workshops, about y cookies
   (studio)/      Sanity Studio (/studio)
   (admin)/admin/ Panel de Aina: pedidos (leídos de Stripe), reservas y exportar a CSV
   api/           checkout (pago del carrito), stripe/webhook (aviso de Stripe al pagar), booking (reserva),
@@ -44,6 +44,15 @@ public/          boot.js (zoom de los campos en iPhone), logo y logo de los corr
 ```
 
 ## Cómo funciona
+
+### Idiomas (inglés y español)
+
+- Inglés por defecto, sin prefijo (`/about`); español con `/es` delante (`/es/about`). Selector «EN / ES» a la derecha de la cabecera (en el móvil, abajo en el menú).
+- `proxy.ts` sirve el inglés desde la carpeta `app/(site)/[lang]` sin cambiar la dirección, y `/en/…` redirige a `/…`.
+- Solo se traducen los textos fijos (menú, botones, carrito, formularios, avisos, cookies…), todos en `lib/i18n.ts`. El contenido del Studio sale igual en los dos idiomas.
+- Enlaces internos siempre sin idioma, con `components/LocalLink.tsx` (pone `/es` si hace falta).
+- El pago de Stripe y los correos al cliente (pedido, envío, cancelación, reembolso y reserva) van en el idioma en que compró o reservó. Los correos a Aina y el panel, en español.
+- SEO: cada página dice cuál es su versión en el otro idioma (hreflang) y el sitemap lleva las dos.
 
 ### Contenido (Sanity)
 

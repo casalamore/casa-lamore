@@ -4,6 +4,7 @@ import { BookingForm } from "@/components/BookingForm";
 import { Picture } from "@/components/Picture";
 import { WorkshopContent } from "@/components/WorkshopContent";
 import { getWorkshop, getWorkshops, staticSlugs } from "@/lib/content";
+import { dict, monthYear, toLang } from "@/lib/i18n";
 import { workshopHref } from "@/lib/navigation";
 import { pageMetadata } from "@/lib/seo";
 
@@ -15,9 +16,10 @@ export async function generateStaticParams() {
   return staticSlugs((await getWorkshops()).map((w) => w.slug));
 }
 
-export async function generateMetadata({ params }: PageProps<"/workshops/[slug]">): Promise<Metadata> {
-  const w = await getWorkshop((await params).slug);
-  return w ? pageMetadata({ title: w.title, description: w.text, path: workshopHref(w.slug), image: w.cover }) : {};
+export async function generateMetadata({ params }: PageProps<"/[lang]/workshops/[slug]">): Promise<Metadata> {
+  const { lang, slug } = await params;
+  const w = await getWorkshop(slug);
+  return w ? pageMetadata({ title: w.title, description: w.text, path: workshopHref(w.slug), image: w.cover, lang: toLang(lang) }) : {};
 }
 
 /**
@@ -27,8 +29,11 @@ export async function generateMetadata({ params }: PageProps<"/workshops/[slug]"
  * formulario «Book a place» (components/BookingForm.tsx), o «Bookings are closed» si Aina las ha
  * cerrado en el Studio.
  */
-export default async function WorkshopPage({ params }: PageProps<"/workshops/[slug]">) {
-  const w = await getWorkshop((await params).slug);
+export default async function WorkshopPage({ params }: PageProps<"/[lang]/workshops/[slug]">) {
+  const { lang: raw, slug } = await params;
+  const lang = toLang(raw);
+  const t = dict(lang).workshop;
+  const w = await getWorkshop(slug);
   if (!w) notFound();
   const b = w.booking;
   return (
@@ -36,15 +41,15 @@ export default async function WorkshopPage({ params }: PageProps<"/workshops/[sl
       <Picture photo={w.cover} preload className="aspect-[4/5] w-full max-w-[900px]" />
       <header>
         <h1 className="text-menu-sm lg:text-menu">{w.title}</h1>
-        {w.dateLabel && <p className="mt-[12px] font-sans text-caption text-muted">{w.dateLabel}</p>}
+        {w.date && <p className="mt-[12px] font-sans text-caption text-muted">{monthYear(w.date, lang)}</p>}
       </header>
       <WorkshopContent value={w.content} />
-      <section aria-label="Book a place" className="grid w-full max-w-[460px] justify-items-center gap-[30px]">
-        <h2 className="sr-only">Book a place</h2>
+      <section aria-label={t.book} className="grid w-full max-w-[460px] justify-items-center gap-[30px]">
+        <h2 className="sr-only">{t.book}</h2>
         {b.open ? (
           <BookingForm workshop={w.slug} questions={b.questions} payments={b.payments} priceCents={b.priceCents} />
         ) : (
-          <p className="font-sans text-caption text-muted">Bookings are closed.</p>
+          <p className="font-sans text-caption text-muted">{t.closed}</p>
         )}
       </section>
     </article>

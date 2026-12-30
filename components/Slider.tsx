@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useDict } from "@/lib/use-lang";
 
 /**
  * Fotos que se pasan en horizontal: con el dedo o pulsando la foto (va a la siguiente; desde la
@@ -10,6 +11,7 @@ import { useRef, useState } from "react";
 export function Slider({ children, className = "" }: { children: React.ReactNode[]; className?: string }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+  const t = useDict();
   const many = children.length > 1;
   const go = (i: number) => {
     const el = track.current;
@@ -27,7 +29,7 @@ export function Slider({ children, className = "" }: { children: React.ReactNode
             <button
               key={i}
               type="button"
-              aria-label={`Photo ${((i + 1) % children.length) + 1} of ${children.length}`}
+              aria-label={t.slider(((i + 1) % children.length) + 1, children.length)}
               onClick={() => go(i + 1)}
               className="h-full w-full shrink-0 snap-start"
             >

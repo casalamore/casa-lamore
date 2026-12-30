@@ -8,13 +8,13 @@ import "./globals.css";
 
 export const metadata: Metadata = { title: "Page not found – Casa Lamore" };
 
-/** Direcciones que no existen. Lleva su propio <html>: la web y el Studio no comparten layout. */
+/** Direcciones que no existen (en inglés). Lleva su propio <html>: la web y el Studio no comparten layout. */
 export default async function GlobalNotFound() {
   const { contact } = await getMenuData();
   return (
     <html lang="en" className={`site ${fontVariables}`} suppressHydrationWarning>
       <body>
-        <Header />
+        <Header lang="en" />
         <main>
           <NotFoundMessage />
         </main>

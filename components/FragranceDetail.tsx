@@ -1,7 +1,8 @@
-import Link from "next/link";
+import { LocalLink as Link } from "@/components/LocalLink";
 import { Picture } from "@/components/Picture";
 import { Slider } from "@/components/Slider";
 import type { Fragrance } from "@/lib/content";
+import { dict, type Lang } from "@/lib/i18n";
 import { FRAGRANCES_HREF } from "@/lib/navigation";
 
 /**
@@ -10,7 +11,7 @@ import { FRAGRANCES_HREF } from "@/lib/navigation";
  * pasan (components/Slider.tsx). Arriba del texto, «( Ritual 01 )» y la estación; debajo, el aroma, el
  * texto y «All the fragrances». En móvil, la foto arriba, a todo el ancho, y el texto debajo.
  */
-export function FragranceDetail({ fragrance: f }: { fragrance: Fragrance }) {
+export function FragranceDetail({ fragrance: f, lang }: { fragrance: Fragrance; lang: Lang }) {
   return (
     <article className="flex flex-1 flex-col lg:min-h-svh lg:flex-row lg:items-center lg:justify-center lg:gap-[clamp(40px,6vw,110px)] lg:px-[var(--margin)] lg:pb-[var(--margin)] lg:pt-[calc(var(--header-h)+var(--margin))]">
       <Slider className="aspect-[2/3] w-full lg:w-[min(34vw,calc((100svh-var(--header-h)-var(--margin)*2)/1.5))] lg:shrink-0">
@@ -33,7 +34,7 @@ export function FragranceDetail({ fragrance: f }: { fragrance: Fragrance }) {
           </div>
         )}
         <Link href={FRAGRANCES_HREF} className="cta mt-[52px] text-[14px]! leading-[18px]! lg:text-caption! lg:leading-[14px]!">
-          All the fragrances
+          {dict(lang).fragrance.all}
         </Link>
       </div>
     </article>

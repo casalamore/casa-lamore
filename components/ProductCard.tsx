@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocalLink as Link } from "@/components/LocalLink";
 import { formatPrice } from "@/lib/format";
 import { Picture } from "@/components/Picture";
 import type { Product } from "@/lib/content";

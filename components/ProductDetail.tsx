@@ -4,6 +4,7 @@ import { Picture } from "@/components/Picture";
 import { Slider } from "@/components/Slider";
 import { formatPrice } from "@/lib/format";
 import { bagItemOf, type Product } from "@/lib/content";
+import { dict, type Lang } from "@/lib/i18n";
 
 /**
  * Ficha de producto. Desde 1024 px (escritorio): textos a la izquierda y fotos a la derecha, quietas y a toda la
@@ -11,7 +12,7 @@ import { bagItemOf, type Product } from "@/lib/content";
  * (sin cortarla por abajo), como mucho media pantalla. Por debajo de 1024 px (móvil y tableta): las fotos
  * arriba (3:4) y los textos debajo, a todo el ancho. Si el producto tiene varias fotos, se pasan (components/Slider.tsx).
  */
-export function ProductDetail({ product, number }: { product: Product; number: string }) {
+export function ProductDetail({ product, number, lang }: { product: Product; number: string; lang: Lang }) {
   return (
     <article className="flex flex-1 flex-col lg:flex-row-reverse">
       <Slider className="aspect-[3/4] w-full lg:sticky lg:top-0 lg:aspect-auto lg:h-svh lg:w-[min(50vw,75svh)] lg:shrink-0">
@@ -26,7 +27,7 @@ export function ProductDetail({ product, number }: { product: Product; number: s
           deprisa hasta el margen normal (35 px) a 1024. */}
       <div className="flex flex-col items-start px-[var(--margin)] pb-[80px] pt-[40px] lg:min-h-svh lg:min-w-0 lg:flex-1 lg:justify-center lg:pb-[clamp(14px,9svh-35px,50px)] lg:pt-[calc(var(--header-h)+clamp(14px,9svh-35px,50px))] lg:pl-[max(var(--margin),min(calc(20.7vw-177px),9vw))]">
         <h1 className="flex gap-[19px] text-body uppercase">
-          <span className="normal-case">( No. {number} )</span>
+          <span className="normal-case">( {dict(lang).product.number(number)} )</span>
           {product.name}
         </h1>
         {(product.scent || product.weight) && (

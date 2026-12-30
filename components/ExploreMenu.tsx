@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { stripLocale } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "@/lib/motion";
 import { lockScroll } from "@/lib/scroll-lock";
@@ -62,7 +63,7 @@ export function ExploreMenu({ href, label, className, menu }: { href: string; la
   };
 
   // En la Home no sale: el mismo menú ya está en la página.
-  if (pathname === "/") return null;
+  if (stripLocale(pathname) === "/") return null;
 
   return (
     <>
@@ -82,7 +83,7 @@ export function ExploreMenu({ href, label, className, menu }: { href: string; la
             }}
           >
             <div className="w-max px-[var(--margin)] pt-[var(--page-top)]">
-              <CollectionsMenu tone="dark" collections={menu.collections} fragrances={menu.fragrances} onNavigate={(to) => to === pathname && close()} />
+              <CollectionsMenu tone="dark" collections={menu.collections} fragrances={menu.fragrances} onNavigate={(to) => to === stripLocale(pathname) && close()} />
             </div>
           </div>,
           document.body,

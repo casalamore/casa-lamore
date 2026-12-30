@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { stripLocale } from "@/lib/i18n";
 import { LIGHT_HEADER } from "@/lib/navigation";
 
 /**
@@ -10,7 +11,7 @@ import { LIGHT_HEADER } from "@/lib/navigation";
  * :has() las seguía viendo.
  */
 export function HeaderShell({ className, children }: { className: string; children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = stripLocale(usePathname());
   const matches = (list: string[]) =>
     list.some((p) => (p.endsWith("/*") ? pathname.startsWith(p.slice(0, -1)) : pathname === p));
   const light = matches(LIGHT_HEADER);

@@ -5,6 +5,7 @@ import type { BagItem } from "@/lib/bag-store";
 import { COUNTRIES, countryName } from "@/lib/countries";
 import { formatPrice } from "@/lib/format";
 import { validZip } from "@/lib/postcodes";
+import { useDict, useLang } from "@/lib/use-lang";
 
 /**
  * Parte de abajo del carrito lateral, como en Cousas: país y código postal, el envío de Packlink (en
@@ -35,6 +36,8 @@ const remembered = () => {
 };
 
 export function BagCheckout({ items }: { items: BagItem[] }) {
+  const lang = useLang();
+  const t = useDict().cart;
   const [initial] = useState(remembered);
   const [country, setCountry] = useState(initial.country);
   const [zip, setZip] = useState(initial.zip);
@@ -42,7 +45,10 @@ export function BagCheckout({ items }: { items: BagItem[] }) {
   const [error, setError] = useState("");
   const [paying, setPaying] = useState(false);
   const itemsKey = items.map((i) => `${i.slug}:${i.quantity}`).join(",");
-  const options = useMemo(() => COUNTRIES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, "en")), []);
+  const options = useMemo(
+    () => COUNTRIES.map((code) => ({ code, name: countryName(code, lang) })).sort((a, b) => a.name.localeCompare(b.name, lang)),
+    [lang],
+  );
 
   // El precio del envío, un momento después de escribir el código postal (y otra vez si cambian el
   // país o las unidades, que cambian la caja y el peso).
@@ -92,7 +98,7 @@ export function BagCheckout({ items }: { items: BagItem[] }) {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ country, zip: zip.trim(), items: items.map((i) => ({ slug: i.slug, quantity: i.quantity })) }),
+        body: JSON.stringify({ lang, country, zip: zip.trim(), items: items.map((i) => ({ slug: i.slug, quantity: i.quantity })) }),
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
       if (res.ok && data.url) {
@@ -100,9 +106,9 @@ export function BagCheckout({ items }: { items: BagItem[] }) {
         window.location.assign(data.url);
         return;
       }
-      setError(data.message || "Something went wrong. Please try again.");
+      setError(data.message || t.error);
     } catch {
-      setError("No connection. Please check your internet and try again.");
+      setError(t.offline);
     } finally {
       if (!leaving) setPaying(false);
     }
@@ -110,9 +116,10 @@ export function BagCheckout({ items }: { items: BagItem[] }) {
 
   return (
     <div className="font-sans text-caption">
-      {/* País y código postal, cada uno en una mitad. Debajo, solo el envío y el total (sin subtotal). */}
+      {/* País y código postal, cada uno en una mitad. Debajo, solo el envío y el total (sin subtotal).
+          Con aire entre los bloques. */}
       <div className="grid grid-cols-2 gap-x-[15px]">
-        <Box label="Country">
+        <Box label={t.country}>
           <select value={country} onChange={(e) => setCountry(e.target.value)} autoComplete="country" className={selectControl}>
             {options.map((c) => (
               <option key={c.code} value={c.code}>
@@ -121,7 +128,7 @@ export function BagCheckout({ items }: { items: BagItem[] }) {
             ))}
           </select>
         </Box>
-        <Box label="Postal code" invalid={status.kind === "badZip"}>
+        <Box label={t.zip} invalid={status.kind === "badZip"}>
           <input
             value={zip}
             onChange={(e) => setZip(e.target.value)}
@@ -133,36 +140,34 @@ export function BagCheckout({ items }: { items: BagItem[] }) {
         </Box>
       </div>
 
-      <dl className="mt-[20px] grid gap-[6px] font-serif text-body">
+      <dl className="mt-[28px] grid gap-[12px] font-serif text-body">
         <div className="flex justify-between gap-[15px]">
-          <dt>Shipping</dt>
+          <dt>{t.shipping}</dt>
           <dd aria-live="polite" className={status.kind === "quote" ? "" : "self-end font-sans text-caption text-muted"}>
             {status.kind === "quote" && formatPrice(status.priceCents)}
-            {status.kind === "idle" && "Enter your postal code"}
-            {status.kind === "loading" && "Calculating…"}
-            {status.kind === "badZip" && <span style={{ color: RED }}>Check the postal code</span>}
-            {status.kind === "error" && "Could not be calculated"}
+            {status.kind === "idle" && t.enterZip}
+            {status.kind === "loading" && t.calculating}
+            {status.kind === "badZip" && <span style={{ color: RED }}>{t.checkZip}</span>}
+            {status.kind === "error" && t.noQuote}
           </dd>
         </div>
         {/* El total siempre, para que nada salte al escribir el código postal: sin envío, una raya. */}
         <div className="flex justify-between gap-[15px]">
-          <dt>Total</dt>
+          <dt>{t.total}</dt>
           <dd className={status.kind === "quote" ? "" : "text-muted"}>{status.kind === "quote" ? formatPrice(subtotal + status.priceCents) : "—"}</dd>
         </div>
       </dl>
       {/* El plazo de entrega, con su línea siempre reservada (tampoco salta). */}
-      <p className="mt-[6px] min-h-[14px] text-muted">
-        {status.kind === "quote" && status.transitDays
-          ? `Home delivery in about ${status.transitDays} ${status.transitDays === 1 ? "day" : "days"} after payment.`
-          : null}
+      <p className="mt-[12px] min-h-[14px] text-muted">
+        {status.kind === "quote" && status.transitDays ? t.delivery(status.transitDays) : null}
       </p>
       {error && (
         <p role="alert" className="mt-[10px]" style={{ color: RED }}>
           {error}
         </p>
       )}
-      <button type="button" onClick={checkout} disabled={paying || status.kind === "loading"} className="cta mt-[26px] block w-full text-center font-serif text-body disabled:opacity-40">
-        {paying ? "One moment…" : "Checkout"}
+      <button type="button" onClick={checkout} disabled={paying || status.kind === "loading"} className="cta mt-[40px] block w-full text-center font-serif text-body disabled:opacity-40">
+        {paying ? t.wait : t.checkout}
       </button>
     </div>
   );

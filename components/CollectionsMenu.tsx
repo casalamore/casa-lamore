@@ -1,4 +1,7 @@
-import Link from "next/link";
+"use client";
+
+import { useDict } from "@/lib/use-lang";
+import { LocalLink as Link } from "./LocalLink";
 import { COLLECTIONS_HREF, collectionHref, FRAGRANCES_HREF, type MenuData } from "@/lib/navigation";
 
 /**
@@ -14,12 +17,13 @@ export function CollectionsMenu({
   onNavigate,
 }: Pick<MenuData, "collections" | "fragrances"> & { tone: "light" | "dark"; /** Solo desde el menú de la cabecera (componente de cliente); en la Home (servidor) no se pasa. */
   onNavigate?: (href: string) => void }) {
+  const t = useDict().menu;
   const muted = tone === "light" ? "text-white/70" : "text-muted";
   return (
     <div className={tone === "light" ? "text-white" : "text-black"}>
       <h2 className={`eyebrow ${tone === "dark" ? muted : ""}`}>
         <Link href={COLLECTIONS_HREF} onClick={onNavigate && (() => onNavigate(COLLECTIONS_HREF))}>
-          Collections
+          {t.collections}
         </Link>
       </h2>
       <ul className="mt-[24px]">
@@ -35,7 +39,7 @@ export function CollectionsMenu({
         <>
           <h2 className={`eyebrow mt-[56px] ${muted}`}>
             <Link href={FRAGRANCES_HREF} onClick={onNavigate && (() => onNavigate(FRAGRANCES_HREF))}>
-              The fragrances
+              {t.fragrances}
             </Link>
           </h2>
           <ul className="mt-[28px]">

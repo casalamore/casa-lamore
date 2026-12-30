@@ -4,11 +4,12 @@ import { HomeIntro } from "@/components/HomeIntro";
 import { Picture } from "@/components/Picture";
 import { getAbout, getHome, getMenuData } from "@/lib/content";
 import { sized } from "@/lib/sanity/image";
+import { toLang } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const home = await getHome();
-  return { ...pageMetadata({ path: "/", image: home.photos[0] }), title: { absolute: "Casa Lamore" } };
+  return { ...pageMetadata({ path: "/", image: home.photos[0], lang: toLang((await params).lang) }), title: { absolute: "Casa Lamore" } };
 }
 
 /**

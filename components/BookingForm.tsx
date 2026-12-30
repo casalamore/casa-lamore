@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BookingPayment, BookingQuestion } from "@/lib/content";
 import { newKey } from "@/lib/request-key";
+import { useDict, useLang } from "@/lib/use-lang";
 
 /**
  * «Book a place» de un workshop: nombre, email y teléfono (siempre), las preguntas que Aina ha puesto
@@ -12,7 +13,6 @@ import { newKey } from "@/lib/request-key";
 const RED = "var(--color-error)";
 const control = "w-full bg-transparent pb-[4.5px] pt-[6px] text-[13px] leading-[16px] text-black outline-none lg:text-caption";
 const OTHER = "__other";
-const PAYMENT_LABEL: Record<BookingPayment, string> = { card: "Card (pay now)", cash: "Cash, on the day", bizum: "Bizum", paypal: "PayPal" };
 
 export function BookingForm({
   workshop,
@@ -25,6 +25,8 @@ export function BookingForm({
   payments: BookingPayment[];
   priceCents: number;
 }) {
+  const lang = useLang();
+  const t = useDict().workshop;
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [payment, setPayment] = useState<BookingPayment | "">("");
   const [invalid, setInvalid] = useState<string[]>([]);
@@ -50,6 +52,7 @@ export function BookingForm({
     const form = new FormData(e.currentTarget);
     const value = (k: string) => String(form.get(k) ?? "").trim();
     const payload = {
+      lang,
       workshop,
       requestKey: requestKey.current,
       startedAt: startedAt.current,
@@ -96,9 +99,9 @@ export function BookingForm({
       }
       if (Array.isArray(data.fields)) {
         setInvalid(data.fields);
-      } else setError(data.message || "Your booking could not be sent. Please try again.");
+      } else setError(data.message || t.error);
     } catch {
-      setError("Your booking could not be sent. Please check your connection and try again.");
+      setError(t.offline);
     } finally {
       if (!leaving) setSending(false);
     }
@@ -107,20 +110,20 @@ export function BookingForm({
   if (sent) {
     return (
       <div style={{ minHeight: sent.height }} className="grid content-start justify-items-center gap-[14px] text-center font-sans text-caption">
-        <p className="font-serif text-body">Thank you{sent.number ? `, booking No. ${sent.number}` : ""}</p>
-        <p>We have sent the details to {sent.email}.</p>
+        <p className="font-serif text-body">{t.thanks(sent.number)}</p>
+        <p>{t.sentTo(sent.email)}</p>
       </div>
     );
   }
 
   return (
     <form ref={formRef} noValidate onSubmit={onSubmit} className="w-full text-left font-sans text-caption">
-      <Field label="Full name" name="name" autoComplete="name" invalid={bad("name")} />
-      <Field label="Email" name="email" type="email" autoComplete="email" invalid={bad("email")} />
-      <Field label="Phone" name="phone" type="tel" autoComplete="tel" invalid={bad("phone")} />
+      <Field label={t.name} name="name" autoComplete="name" invalid={bad("name")} />
+      <Field label={t.email} name="email" type="email" autoComplete="email" invalid={bad("email")} />
+      <Field label={t.phone} name="phone" type="tel" autoComplete="tel" invalid={bad("phone")} />
 
       {questions.map((q) => {
-        const label = `${q.label}${q.required ? "" : " (optional)"}`;
+        const label = `${q.label}${q.required ? "" : t.optional}`;
         if (q.kind === "short" || q.kind === "long") {
           return (
             <Box key={q.key} label={label} invalid={bad(q.key)}>
@@ -139,10 +142,10 @@ export function BookingForm({
         return (
           <Choices key={q.key} label={label} invalid={bad(q.key)}>
             {[...q.options, ...(q.other ? [OTHER] : [])].map((opt) => (
-              <Choice key={opt} type={multi ? "checkbox" : "radio"} name={q.key} checked={picked.includes(opt)} onChange={() => toggle(opt)} label={opt === OTHER ? "Other" : opt} />
+              <Choice key={opt} type={multi ? "checkbox" : "radio"} name={q.key} checked={picked.includes(opt)} onChange={() => toggle(opt)} label={opt === OTHER ? t.other : opt} />
             ))}
             {q.other && picked.includes(OTHER) && (
-              <input name={`${q.key}:other`} maxLength={300} aria-label={`${q.label}: other`} placeholder="Please specify" className={`${control} border-b-[0.5px] border-black placeholder:text-muted`} />
+              <input name={`${q.key}:other`} maxLength={300} aria-label={t.otherLabel(q.label)} placeholder={t.specify} className={`${control} border-b-[0.5px] border-black placeholder:text-muted`} />
             )}
           </Choices>
         );
@@ -150,7 +153,7 @@ export function BookingForm({
 
       {/* Solo si el workshop tiene formas de pago marcadas en el Studio. */}
       {payments.length > 0 && (
-        <Choices label="Payment method" invalid={bad("payment")}>
+        <Choices label={t.payment} invalid={bad("payment")}>
           {payments.map((p) => (
             <Choice
               key={p}
@@ -161,7 +164,7 @@ export function BookingForm({
                 setPayment(p);
                 setInvalid((v) => v.filter((k) => k !== "payment"));
               }}
-              label={PAYMENT_LABEL[p]}
+              label={t.payments[p]}
             />
           ))}
         </Choices>
@@ -177,7 +180,7 @@ export function BookingForm({
       )}
       <div className="mt-[30px] text-center">
         <button type="submit" disabled={sending} className="cta disabled:opacity-40">
-          {sending ? "Sending…" : "Book a place"}
+          {sending ? t.sending : t.book}
         </button>
       </div>
     </form>

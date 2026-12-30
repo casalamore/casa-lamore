@@ -2,19 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { addToBag, showQuickBag, type BagItem } from "@/lib/bag-store";
+import { useDict } from "@/lib/use-lang";
 
-/** «Añadir al carrito»: lo añade, abre el carrito rápido y durante un momento dice «Añadido al carrito». */
-export function AddToCartButton({
-  item,
-  className,
-  label = "Añadir al carrito",
-  addedLabel = "Añadido al carrito",
-}: {
-  item: Omit<BagItem, "quantity">;
-  className?: string;
-  label?: string;
-  addedLabel?: string;
-}) {
+/** «Add to cart» / «Añadir al carrito»: lo añade, abre el carrito rápido y durante un momento dice «Added to cart». */
+export function AddToCartButton({ item, className }: { item: Omit<BagItem, "quantity">; className?: string }) {
+  const t = useDict().cart;
   const [added, setAdded] = useState(false);
   useEffect(() => {
     if (!added) return;
@@ -34,7 +26,7 @@ export function AddToCartButton({
         else setTimeout(showQuickBag, 1000);
       }}
     >
-      {added ? addedLabel : label}
+      {added ? t.added : t.add}
     </button>
   );
 }
