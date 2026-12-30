@@ -92,7 +92,8 @@ Se configura en el Studio, en «Envío y entrega», y se calcula en `lib/shippin
 ## Publicar
 
 - Se publica en Vercel con cada push a `main`.
-- Las variables de `.env.example` tienen que estar también en Vercel.
+- Las variables de `.env.example` tienen que estar también en Vercel. Después de cambiarlas, hay que volver a publicar.
+- Para usar el Studio publicado (`/studio`) y su vista previa, la dirección de la web tiene que estar en Sanity → API → CORS origins, con «Allow credentials», y `SANITY_API_READ_TOKEN` en Vercel.
 - **Al conectar el dominio:**
   1. Poner `SITE_URL=https://casalamoree.com`.
   2. Cambiar la URL del webhook de Sanity a `https://casalamoree.com/api/revalidate`.
