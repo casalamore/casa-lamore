@@ -1,11 +1,11 @@
 import { escapeHtml } from "@/lib/email";
 import { formatPrice } from "@/lib/format";
-import { siteUrl } from "@/lib/seo";
+import { LOGO_CID } from "./logo";
 
 /*
  * Diseño de los correos, con la estética de la web: fondo blanco, el logo de la web («CASA LAMORE» en
- * Amiri espaciada) como imagen (public/emails/logo-casa-lamore.png, a 3× para que se vea nítido; en SVG
- * no lo muestran ni Gmail ni Outlook) o, sin dirección pública (en local), en texto; títulos en Amiri y textos en Geist, sin negritas, negro y gris (#808080) y líneas finas.
+ * Amiri espaciada) como imagen PNG a 6×, dentro del propio correo (lib/emails/logo.ts; en SVG no lo
+ * muestran ni Gmail ni Outlook); títulos en Amiri y textos en Geist, sin negritas, negro y gris (#808080) y líneas finas.
  * Gmail y Outlook no cargan letras propias: ahí salen Georgia y Helvetica, las más parecidas.
  * Todo con tablas y estilos en línea (lo único que respetan todos los programas de correo) y siempre
  * en claro, también con el modo oscuro.
@@ -87,11 +87,13 @@ export function columns(cols: { title: string; lines: string[] }[]) {
   return section(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${cols.map(td).join("")}</tr></table>`);
 }
 
-/** El logo de la web (Amiri, espaciada) como imagen, del tamaño de un texto de 20 px; en local, en texto. */
+/**
+ * El logo de la web (Amiri, espaciada) como imagen, del tamaño de un texto de 20 px. La imagen va
+ * adjunta en línea (cid:, lib/email.ts la añade sola): sale también en local y con las imágenes de
+ * internet bloqueadas. Si un programa no la enseña, queda el texto alternativo con el mismo estilo.
+ */
 function logo() {
-  const site = siteUrl();
-  if (!/^https:\/\//.test(site)) return serif("CASA LAMORE", 20, "letter-spacing:4px;text-align:center;");
-  return `<img src="${site}/emails/logo-casa-lamore.png" width="173" height="15" alt="CASA LAMORE" style="display:block;width:173px;height:15px;border:0;outline:none;text-decoration:none;font-family:${SERIF};font-size:20px;letter-spacing:4px;color:${TEXT};">`;
+  return `<img src="cid:${LOGO_CID}" width="173" height="15" alt="CASA LAMORE" style="display:block;width:173px;height:15px;border:0;outline:none;text-decoration:none;font-family:${SERIF};font-size:20px;letter-spacing:4px;color:${TEXT};">`;
 }
 
 /** Página entera: el logo, el título, el número, el texto y los bloques; abajo, el pie (opcional). */

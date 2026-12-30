@@ -3,6 +3,8 @@
  * de un dominio verificado en Resend (EMAIL_FROM, p. ej. «Casa Lamore <hello@casalamore.com>»). Sin
  * ellos, el correo no se envía y se avisa en los registros del servidor; lo demás sigue funcionando.
  */
+import { LOGO_CID, LOGO_FILENAME, LOGO_PNG_BASE64 } from "./emails/logo";
+
 /** Archivo adjunto: nombre, contenido en texto y su tipo (p. ej. el evento .ics de una reserva). */
 export type Attachment = { filename: string; content: string; contentType: string };
 
@@ -20,6 +22,17 @@ export async function sendEmail(msg: {
     console.warn("[correo] Sin RESEND_API_KEY o EMAIL_FROM: no se envía «%s».", msg.subject);
     return false;
   }
+  const attachments = [
+    ...(msg.attachments ?? []).map((a) => ({
+      filename: a.filename,
+      content: Buffer.from(a.content, "utf8").toString("base64"),
+      content_type: a.contentType,
+    })),
+    // El logo de la cabecera, dentro del correo (se enseña en el texto, no como adjunto).
+    ...(msg.html.includes(`cid:${LOGO_CID}`)
+      ? [{ filename: LOGO_FILENAME, content: LOGO_PNG_BASE64, content_type: "image/png", content_id: LOGO_CID }]
+      : []),
+  ];
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -32,15 +45,7 @@ export async function sendEmail(msg: {
       // Versión en texto plano: los correos solo con HTML puntúan peor en los filtros de spam.
       text: htmlToText(msg.html),
       reply_to: msg.replyTo,
-      ...(msg.attachments?.length
-        ? {
-            attachments: msg.attachments.map((a) => ({
-              filename: a.filename,
-              content: Buffer.from(a.content, "utf8").toString("base64"),
-              content_type: a.contentType,
-            })),
-          }
-        : {}),
+      ...(attachments.length ? { attachments } : {}),
     }),
     signal: AbortSignal.timeout(8_000),
   }).catch((e) => {
