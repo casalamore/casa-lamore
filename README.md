@@ -109,6 +109,7 @@ Se configura en el Studio, en «Envío y entrega», y se calcula en `lib/shippin
 ## Publicar
 
 - Se publica en Vercel con cada push a `main`.
+- El repositorio de GitHub es público: en el plan gratuito de Vercel, los commits de alguien que no es el dueño de la cuenta solo se despliegan si el repositorio es público. Nunca se suben claves (`.env.local` está en `.gitignore`).
 - Las variables de `.env.example` tienen que estar también en Vercel. Después de cambiarlas, hay que volver a publicar.
 - Para usar el Studio publicado (`/studio`) y su vista previa, la dirección de la web tiene que estar en Sanity → API → CORS origins, con «Allow credentials», y `SANITY_API_READ_TOKEN` en Vercel.
 - **Al conectar el dominio:**
