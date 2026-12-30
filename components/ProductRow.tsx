@@ -1,6 +1,7 @@
 import { HorizontalScroll } from "@/components/HorizontalScroll";
 import { NoBounce } from "@/components/NoBounce";
 import { ProductCard } from "@/components/ProductCard";
+import { RevealInOrder } from "@/components/RevealInOrder";
 import { twoDigits, type Product } from "@/lib/content";
 
 /**
@@ -47,11 +48,13 @@ export function ProductRow({ title, items }: { title: string; items: Product[] }
         // Móvil y tableta: la fila abajo de la pantalla, con el alto de la cabecera de aire (65 px).
         className="flex min-h-svh flex-col justify-end px-[var(--margin)] pb-[var(--header-h)] pt-[var(--page-top)] lg:h-full lg:min-h-0 lg:w-max lg:flex-row lg:items-end lg:justify-start lg:pb-[var(--row-pb)] lg:pt-0"
       >
-        <ul className={layout.ul}>
-          {items.map((p, i) => (
-            <ProductCard key={p.slug} product={p} number={twoDigits(i)} className={layout.item} />
-          ))}
-        </ul>
+        <RevealInOrder>
+          <ul className={layout.ul}>
+            {items.map((p, i) => (
+              <ProductCard key={p.slug} product={p} number={twoDigits(i)} index={i} className={layout.item} />
+            ))}
+          </ul>
+        </RevealInOrder>
       </HorizontalScroll>
     </section>
   );

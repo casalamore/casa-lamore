@@ -233,3 +233,13 @@ textarea:-webkit-autofill {
 html.site {
   --autofill-bg: var(--color-cream);
 }
+
+/* Entrada de la Home ya vista en esta visita (components/HomeIntro.tsx): sin la frase, el menú directo. */
+html[data-intro-seen] .home-intro-text {
+  display: none;
+}
+html[data-intro-seen] .home-intro-menu {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
