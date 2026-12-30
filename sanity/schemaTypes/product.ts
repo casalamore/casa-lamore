@@ -26,7 +26,8 @@ export const product = defineType({
   fieldsets: [{ name: "info", title: "Datos", options: { columns: 2 } }],
   fields: [
     orderRankField({ type: "product" }),
-    defineField({ name: "name", title: "Nombre", type: "localeString", validation: requiredLocale }),
+    // El nombre es el mismo en los dos idiomas (Deià, Sóller…): un solo campo.
+    defineField({ name: "name", title: "Nombre", type: "string", validation: (r) => r.required() }),
     defineField({ name: "slug", title: "URL", type: "slug", options: { source: slugSource("name"), maxLength: 80 }, validation: (r) => r.required() }),
     defineField({
       name: "collection",
