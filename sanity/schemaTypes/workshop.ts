@@ -83,6 +83,8 @@ export const workshop = defineType({
     defineField({ name: "bookingOpen", title: "Reservas abiertas", type: "boolean", initialValue: true, group: "booking" }),
     // Desplegable con las horas cada cuarto de hora («09:30»), en vez de escribirla a mano.
     defineField({ name: "time", title: "Hora", type: "string", group: "booking", options: { list: TIMES } }),
+    // Para el evento del calendario que va con la confirmación (sin ella, dura 2 horas).
+    defineField({ name: "endTime", title: "Hora de fin", type: "string", group: "booking", options: { list: TIMES } }),
     defineField({ name: "place", title: "Lugar", type: "string", group: "booking" }),
     defineField({ name: "address", title: "Dirección", type: "string", group: "booking" }),
     defineField({ name: "price", title: "Precio (€)", type: "number", validation: (r) => r.min(0), group: "booking" }),

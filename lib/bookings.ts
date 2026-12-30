@@ -118,6 +118,12 @@ export async function getBooking(id: string): Promise<Booking | null> {
   return row ?? null;
 }
 
+/** Borra una reserva (desde el panel, para siempre). */
+export async function deleteBooking(id: string): Promise<void> {
+  await ensureTable();
+  await db().query(`delete from workshop_bookings where id = $1`, [id]);
+}
+
 /** Cambia el estado (pagada / cancelada / nueva) o las notas de una reserva. */
 export async function updateBooking(id: string, patch: { status?: BookingStatus; notes?: string }): Promise<void> {
   await ensureTable();

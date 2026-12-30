@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { BOOKING_STATUSES, getBooking, updateBooking, type BookingStatus } from "@/lib/bookings";
+import { BOOKING_STATUSES, deleteBooking, getBooking, updateBooking, type BookingStatus } from "@/lib/bookings";
 import { setFlash } from "./flash";
 import { requireAdmin } from "./session";
 
@@ -17,5 +17,18 @@ export async function setBookingStatus(id: string, status: BookingStatus) {
   }
   await updateBooking(id, { status });
   await setFlash(`${DONE[status]} (nº ${booking.number})`);
+  redirect(`/admin/reservas?workshop=${encodeURIComponent(booking.workshopSlug)}`);
+}
+
+/** Borra una reserva del panel para siempre (p. ej. una de prueba) y vuelve a su workshop. */
+export async function removeBooking(id: string) {
+  await requireAdmin();
+  const booking = await getBooking(id);
+  if (!booking) {
+    await setFlash("No se encuentra la reserva.", true);
+    redirect("/admin/reservas");
+  }
+  await deleteBooking(id);
+  await setFlash(`Reserva nº ${booking.number} borrada.`);
   redirect(`/admin/reservas?workshop=${encodeURIComponent(booking.workshopSlug)}`);
 }

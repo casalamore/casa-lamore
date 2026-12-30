@@ -3,7 +3,17 @@
  * de un dominio verificado en Resend (EMAIL_FROM, p. ej. «Casa Lamore <hello@casalamore.com>»). Sin
  * ellos, el correo no se envía y se avisa en los registros del servidor; lo demás sigue funcionando.
  */
-export async function sendEmail(msg: { to: string | string[]; bcc?: string[]; subject: string; html: string; replyTo?: string }) {
+/** Archivo adjunto: nombre, contenido en texto y su tipo (p. ej. el evento .ics de una reserva). */
+export type Attachment = { filename: string; content: string; contentType: string };
+
+export async function sendEmail(msg: {
+  to: string | string[];
+  bcc?: string[];
+  subject: string;
+  html: string;
+  replyTo?: string;
+  attachments?: Attachment[];
+}) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM?.trim().replace(/^["']|["']$/g, "");
   if (!key || !from) {
@@ -22,6 +32,15 @@ export async function sendEmail(msg: { to: string | string[]; bcc?: string[]; su
       // Versión en texto plano: los correos solo con HTML puntúan peor en los filtros de spam.
       text: htmlToText(msg.html),
       reply_to: msg.replyTo,
+      ...(msg.attachments?.length
+        ? {
+            attachments: msg.attachments.map((a) => ({
+              filename: a.filename,
+              content: Buffer.from(a.content, "utf8").toString("base64"),
+              content_type: a.contentType,
+            })),
+          }
+        : {}),
     }),
     signal: AbortSignal.timeout(8_000),
   }).catch((e) => {

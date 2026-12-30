@@ -5,7 +5,7 @@ import { AdminHeader } from "@/components/admin/AdminHeader";
 import { Flash } from "@/components/admin/Flash";
 import { SubmitButton } from "@/components/admin/SubmitButton";
 import { ui } from "@/components/admin/ui";
-import { setBookingStatus } from "@/lib/admin/booking-actions";
+import { removeBooking, setBookingStatus } from "@/lib/admin/booking-actions";
 import { readFlash } from "@/lib/admin/flash";
 import { date } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/admin/session";
@@ -146,6 +146,13 @@ function Row({ b }: { b: Booking }) {
             Restaurar
           </SubmitButton>
         )}
+        <SubmitButton
+          className={ui.btnLink + " px-1 py-2 text-[13px] text-[#a41c4e] hover:text-[#7a1239] sm:py-1.5"}
+          formAction={removeBooking.bind(null, b.id)}
+          confirm={{ title: `¿Borrar la reserva nº ${b.number}?`, message: `La reserva de ${b.name} desaparece del panel para siempre (no se puede deshacer). No se envía ningún correo.`, label: "Borrar", danger: true }}
+        >
+          Borrar
+        </SubmitButton>
       </form>
     </li>
   );

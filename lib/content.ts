@@ -70,6 +70,8 @@ export type WorkshopBooking = {
   open: boolean;
   /** «09:30». */
   time: string;
+  /** Hora de fin («11:30»), o "". */
+  endTime: string;
   place: string;
   address: string;
   priceCents: number;
@@ -121,6 +123,7 @@ type Raw = {
     content: ({ _type: string; _key: string; photos?: SanityImage[] | null } & SanityImage & Record<string, unknown>)[] | null;
     bookingOpen: boolean | null;
     time: string | null;
+    endTime: string | null;
     place: string | null;
     address: string | null;
     price: number | null;
@@ -166,7 +169,7 @@ async function getRaw(): Promise<Raw> {
     "workshops": *[_type == "workshop" && defined(slug.current)] | order(date desc) {
       title, "slug": slug.current, date, "cover": cover${IMAGE}, "text": pt::text(content),
       content[] { ..., _type == "image" => ${IMAGE}, _type == "gallery" => { _key, _type, "photos": photos[]${IMAGE} } },
-      bookingOpen, time, place, address, price, payments, questions[] { _key, label, kind, options, other, required }
+      bookingOpen, time, endTime, place, address, price, payments, questions[] { _key, label, kind, options, other, required }
     },
     "home": *[_id == "home"][0] { "photos": photos[]${IMAGE} },
     "about": *[_id == "about"][0] { letter, tagline },
@@ -244,6 +247,7 @@ async function getSite() {
     booking: {
       open: w.bookingOpen !== false,
       time: w.time?.trim() ?? "",
+      endTime: w.endTime?.trim() ?? "",
       place: w.place?.trim() ?? "",
       address: w.address?.trim() ?? "",
       priceCents: Math.round((w.price ?? 0) * 100),

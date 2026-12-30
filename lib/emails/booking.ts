@@ -1,6 +1,7 @@
 import type { NewBooking } from "@/lib/bookings";
 import type { BookingPayment, WorkshopBooking } from "@/lib/content";
 import { escapeHtml, sendEmail, shopBcc, shopEmail } from "@/lib/email";
+import { calendarEvent } from "./calendar";
 import { formatPrice } from "@/lib/format";
 import { columns, heading, layout, muted, p, section } from "./layout";
 import { bizumNumber } from "./status";
@@ -38,7 +39,7 @@ function details(s: Sent, lang: "es" | "en") {
     heading(s.workshopTitle) +
       table([
         [t.date, lang === "es" ? dayEs(s.workshopDate) || s.dateLabel : s.dateLabel],
-        [t.time, b.time],
+        [t.time, b.time && b.endTime ? `${b.time} – ${b.endTime}` : b.time],
         [t.place, [b.place, b.address].filter(Boolean).join("\n")],
         [t.price, s.priceCents ? formatPrice(s.priceCents) : ""],
       ]),
@@ -94,15 +95,29 @@ export async function sendCustomerBooking(s: Sent) {
       intro = `Thank you, your place is booked. You will pay ${formatPrice(s.priceCents)} in cash on the day.`;
     }
   }
+  // El evento para su calendario (adjunto .ics), si el workshop tiene fecha.
+  const b = s.booking;
+  const ics = s.workshopDate
+    ? calendarEvent({
+        uid: `workshop-${s.workshopSlug}-${s.number ?? s.requestKey}@casalamoree.com`,
+        date: s.workshopDate,
+        start: b.time,
+        end: b.endTime,
+        title: `Casa Lamore · ${s.workshopTitle}`,
+        location: [b.place, b.address].filter(Boolean).join(", "),
+        description: s.number ? `Booking No. ${s.number}` : "",
+      })
+    : "";
   return sendEmail({
     to: s.email,
     replyTo: shopEmail() ?? undefined,
     subject: `Your booking: ${s.workshopTitle}${s.number ? ` (No. ${s.number})` : ""}`,
+    ...(ics ? { attachments: [{ filename: "casa-lamore-workshop.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] } : {}),
     html: layout({
       lang: "en",
       title: "Booking received",
       number: s.number ? `Booking No. ${s.number}` : undefined,
-      intro,
+      intro: ics ? `${intro} The event for your calendar is attached.` : intro,
       preheader: intro,
       content:
         details(s, "en") +
