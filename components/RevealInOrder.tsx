@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
  * antes la de la derecha (si pesa menos) que la de la izquierda. Si una de antes tarda mucho, la
  * siguiente no la espera más de un momento (WAIT_MS).
  */
-const WAIT_MS = 900;
+const WAIT_MS = 250;
 
 type Reveal = { ready: (index: number) => boolean; done: (index: number) => void };
 const RevealContext = createContext<Reveal | null>(null);

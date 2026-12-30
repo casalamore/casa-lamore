@@ -53,7 +53,7 @@ export function Picture({
       // Si no carga, no deja esperando a las de después.
       onError={() => setLoaded(true)}
       style={{ objectPosition: photo.focal }}
-      className={`object-cover ${fade ? `transition-opacity duration-500 ease-out motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"}` : ""} ${className}`}
+      className={`object-cover ${fade ? `transition-opacity duration-300 ease-out motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"}` : ""} ${className}`}
     />
   );
 }
